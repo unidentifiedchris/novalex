@@ -1,0 +1,9 @@
+.env
+*.sqlite*
+node_modules/
+.wrangler/
+.env.*
+.dev.vars*
+wrangler.jsonc
+wrangler.toml
+.DS_Store

@@ -1,0 +1,1 @@
+{"name":"novastack","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"test":"node --test tests/*.test.ts","start":"node --env-file-if-exists=.env src/local.ts","build":"node build.mjs"},"dependencies":{"jose":"^6.1.0"},"devDependencies":{"wrangler":"^4.92.0"}}

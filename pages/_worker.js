@@ -1,0 +1,155 @@
+                                                               
+                                                                         
+                                                          
+                
+            
+                   
+                  
+               
+                  
+                 
+ 
+
+// The caller derives context from persisted records and authenticated membership.
+ function transition(state       , action        , ctx         )        {
+  if (!ctx.current) throw Error('STALE_VERSION')
+  if (state === 'draft' && action === 'submit' && ctx.role === 'coordinator' && ctx.total > 0) return 'review'
+  if (state === 'review' && ctx.role === 'reviewer' && ctx.assigned) {
+    if (action === 'return') {
+      if (!ctx.reason?.trim()) throw Error('MISSING_REASON')
+      return 'returned'
+    }
+    if (action === 'accept') {
+      requireEvidence(ctx)
+      return 'accepted'
+    }
+  }
+  if (state === 'accepted' && action === 'authorize' && ctx.role === 'approver') {
+    requireEvidence(ctx)
+    return 'authorized'
+  }
+  throw Error('INVALID_TRANSITION')
+}
+function requireEvidence(ctx         ) {
+  if (ctx.total <= 0 || ctx.verified !== ctx.total) throw Error('UNVERIFIED')
+}
+
+
+const roles=['author','coordinator','reviewer','approver']
+function check(ok    ,msg='Operación no permitida'){if(!ok)throw new Error(msg)}
+function link(url       ,host        ){const u=new URL(url);check(u.protocol==='https:'&&(!host||u.hostname===host),'Enlace HTTPS inválido');return u.href}
+const now=()=>new Date().toISOString()
+ async function api(req        ,env    ,user    ){
+ const send=(value    ,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
+ try{
+ const db=env.DB, {college,role,name}=user
+ check(roles.includes(role)&&college&&name)
+ const live=!!(env.TRELLO_KEY&&env.TRELLO_TOKEN&&env.TRELLO_LIST&&env.TRELLO_MEMBER&&env.TRELLO_BOARD)
+ if(req.method==='GET'){
+ const {results}=await db.prepare('SELECT body FROM dossiers WHERE college=? ORDER BY rowid DESC').bind(college).all()
+ return send({user,live,studies:results.map((r    )=>JSON.parse(r.body))})
+ }
+ check(req.method==='POST'&&req.headers.get('content-type')==='application/json'&&(env.offline===true||req.headers.get('origin')===new URL(req.url).origin))
+ const b    =await req.json(),a=b.action
+ const field=(k       )=>{const x=b[k];check(typeof x==='string'&&x.trim()&&x.length<=30000,'Revisa el campo '+k);return x.trim()}
+ const uid=()=>crypto.randomUUID(), stamp=now()
+ const draft=()=>({state:'draft',findings:[],created:now()})
+ if(a==='create'){
+ check(role==='author')
+ const s={id:uid(),rev:1,title:field('title'),question:field('question'),date:field('date'),sources:[],versions:[draft()],log:[{name,role,at:stamp,n:1,label:'Estudio abierto'}]}
+ await db.prepare('INSERT INTO dossiers VALUES(?,?,?,?)').bind(s.id,college,1,JSON.stringify(s)).run()
+ return send(s)
+ }
+ const row=await db.prepare('SELECT body FROM dossiers WHERE id=? AND college=?').bind(field('id'),college).first()
+ check(row)
+ const s=JSON.parse(row.body),v=s.versions.at(-1),n=s.versions.length
+ if(b.rev!==s.rev)return send({error:'El estudio cambió. Recarga la página.'},409)
+ async function save(label       ){
+ s.log.push({name,role,at:now(),n:s.versions.length,label})
+ const rev=s.rev++
+ const r=await db.prepare('UPDATE dossiers SET body=?,revision=? WHERE id=? AND college=? AND revision=?').bind(JSON.stringify(s),s.rev,s.id,college,rev).run()
+ check(r.meta.changes===1,'Cambio simultáneo. Recarga la página.')
+ }
+ const ctx={role,current:true,assigned:role==='reviewer'&&name===v.reviewer,total:v.findings.length,verified:v.findings.filter((f    )=>f.checked).length,reason:b.reason}
+ const edit=role==='author'&&v.state==='draft'
+ const trello=async(path       ,params     )=>{
+ const url=new URL('https://api.trello.com/1/'+path)
+ const r=await fetch(url,{method:params?'POST':'GET',headers:{Authorization:'OAuth oauth_consumer_key="'+env.TRELLO_KEY+'", oauth_token="'+env.TRELLO_TOKEN+'"'},body:params?new URLSearchParams(params):undefined,signal:AbortSignal.timeout(10000)})
+ check(r.ok,'Trello no respondió correctamente')
+ return await r.json()       
+ }
+ switch(a){
+ case 'source':
+ check(edit)
+ s.sources.push({id:uid(),title:field('title'),edition:field('edition'),url:link(field('url')),reserved:!!b.reserved})
+ await save('Fuente registrada');break
+ case 'finding':{
+ check(edit)
+ const source=s.sources.find((x    )=>x.id===b.source&&!x.reserved);check(source,'Selecciona una fuente admitida')
+ const old=v.findings.find((x    )=>x.id===b.finding)
+ const f={id:old?.id||uid(),source:source.id,claim:field('claim'),passage:field('passage'),locator:field('locator'),response:field('response'),prompt:field('prompt'),checked:false}
+ if(old)Object.assign(old,f);else v.findings.push(f)
+ await save(old?'Hallazgo corregido':'Hallazgo registrado');break}
+ case 'submit':{
+ v.state=transition(v.state,'submit',ctx)
+ v.due=field('due');v.reviewer=env.REVIEWER||'Revisor';v.sent=stamp
+ v.code='OBS-'+s.id.slice(0,8)+'-'+n
+ v.method=field('method');v.limits=field('limits')
+ v.sync=live?'Pendiente de confirmación':'Manual'
+ await save('Revisión solicitada · '+v.code)
+ if(live){
+ try{
+ const card=await trello('cards',{idList:env.TRELLO_LIST,idMembers:env.TRELLO_MEMBER,name:v.code+' · Revisar v'+n,due:new Date(v.due+'T17:00:00-04:00').toISOString(),desc:'Cotejar el pasaje y registrar la decisión en NovaStack. '+new URL(req.url).origin+'/#'+s.id})
+ check(card.idBoard===env.TRELLO_BOARD)
+ v.card=link(card.shortUrl,'trello.com');v.cardId=card.id;v.sync='Vinculada'
+ }catch{return send(s)}
+ await save('Tarjeta creada')
+ }break}
+ case 'link':{
+ check(role==='coordinator'&&v.state==='review'&&!v.card)
+ const url=link(field('card'),'trello.com'),key=new URL(url).pathname.match(/^\/c\/([\w-]+)/)?.[1];check(key,'Usa https://trello.com/c/…')
+ if(live){const c=await trello('cards/'+key);check(c.idBoard===env.TRELLO_BOARD&&c.name.includes(v.code),'Comprueba tablero y código')}
+ v.card=url;v.cardId=key;v.sync='Vínculo manual';await save('Enlace registrado');break}
+ case 'refresh':{
+ check(live&&v.cardId&&v.state==='review')
+ const c=await trello('cards/'+v.cardId);check(c.idBoard===env.TRELLO_BOARD)
+ const list=await trello('lists/'+c.idList)
+ v.sync=list.name;v.synced=now();await save('Trello · '+list.name);break}
+ case 'check':{
+ check(ctx.assigned&&v.state==='review')
+ const f=v.findings.find((x    )=>x.id===b.finding);check(f)
+ f.checked=!f.checked;f.checker=name;f.at=stamp;await save(f.checked?'Pasaje cotejado':'Cotejo retirado');break}
+ case 'return':case 'accept':case 'authorize':
+ v.state=transition(v.state,a,ctx)
+ if(a==='return')v.reason=field('reason')
+ if(a==='authorize'){v.authorized=stamp;v.by=name}else v.decided=stamp
+ await save(a==='return'?'Devuelto · '+v.reason:a==='accept'?'Revisión aceptada':'Emisión autorizada');break
+ case 'revise':
+ check(role==='author'&&v.state==='returned')
+ s.versions.push({...draft(),findings:v.findings.map(({checker,at,...f}    )=>({...f,checked:false}))})
+ await save('Nueva versión abierta');break
+ default:throw Error('Acción desconocida')
+ }
+ return send(s)
+ }catch(e    ){return send({error:({STALE_VERSION:'Versión anterior',INVALID_TRANSITION:'Cambio de estado no permitido',UNVERIFIED:'Falta cotejar evidencia',MISSING_REASON:'Escribe el motivo'}       )[e.message]|| (e.message.length<80?e.message:'No se pudo guardar el cambio')},400)}
+}
+
+const names={author:'Investigador',coordinator:'Coordinador',reviewer:'Revisor',approver:'Responsable'}
+export default {async fetch(request,env){
+ const url=new URL(request.url)
+ if(url.pathname==='/health'){
+  try{await env.DB.prepare('SELECT id FROM dossiers LIMIT 1').all();return Response.json({database:'ready',pilot:!!env.PILOT_PASSWORD})}
+  catch{return Response.json({database:'unavailable'},{status:503})}
+ }
+ if(url.pathname==='/api'||url.pathname==='/pilot'){
+  if(!env.PILOT_PASSWORD||!env.DB)return new Response('Piloto pendiente de configuración',{status:503})
+  const digest=async t=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))
+  const expected='Basic '+btoa('nova:'+env.PILOT_PASSWORD)
+  if(!crypto.subtle.timingSafeEqual(await digest(expected),await digest(request.headers.get('Authorization')||'')))return new Response('Acceso al piloto',{status:401,headers:{'WWW-Authenticate':'Basic realm="NovaStack"'}})
+  if(url.pathname==='/pilot')return env.ASSETS.fetch(new Request(url.origin+'/'))
+  const role=request.headers.get('X-Role')||'author'
+  return api(request,{...env,REVIEWER:'Revisor'},{college:'Colegio piloto',name:names[role],role,local:true})
+ }
+ if(url.pathname==='/'||url.pathname==='/index.html')return Response.redirect(url.origin+(env.PILOT_PASSWORD&&env.DB?'/pilot':'/demo'),302)
+ return env.ASSETS.fetch(request)
+}}

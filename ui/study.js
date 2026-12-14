@@ -23,5 +23,5 @@ function study() {
 function sources() {
   return `<div class="row between"><h2>Fuentes del estudio</h2>${btn('source', '＋ Añadir fuente', '', permission('author', 'draft'))}</div>
  <p>El investigador verifica la vigencia a la fecha de corte. Las fuentes reservadas quedan fuera de la consulta y de las citas.</p>
- ${s.sources.map((x) => `<article>${tag(x.reserved ? 'Reservada' : 'Admitida')}<h3>${esc(x.title)}</h3>${esc(x.edition)} · ${anchor(x.url, 'Abrir original')}</article>`).join('') || '<p>Aún no se han registrado documentos.</p>'}${sec('tab:1', 'Continuar a investigación →')}`
+ ${s.sources.map((x) => `<article>${tag(x.reserved ? 'Reservada' : 'Admitida')}<h3>${esc(x.title)}</h3>${esc(x.edition)} · ${anchor(x.url, 'Abrir original')}<p>Vigencia y reformas · ${esc(x.validity || 'Sin constancia registrada')}</p></article>`).join('') || '<p>Aún no se han registrado documentos.</p>'}${sec('tab:1', 'Continuar a investigación →')}`
 }

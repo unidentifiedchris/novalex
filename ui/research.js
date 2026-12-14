@@ -19,7 +19,7 @@ function evidence(f) {
   return [f, ...(f.citations || [])]
     .map(
       (c) =>
-        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}`,
+        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}<small>Vigencia y reformas · ${esc(src(c).validity || 'Sin constancia registrada')}</small>`,
     )
     .join('')
 }

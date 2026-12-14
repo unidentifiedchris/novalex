@@ -52,6 +52,7 @@ for (const mode of ['SQLite', 'HTML']) {
       assert.equal(r.status, status, JSON.stringify(x))
       if (status === 200) s = x
     }
+    await act('create', { title: 'Futuro', question: 'Q', date: '2999-01-01' }, 400)
     await act('create', { title: 'Example', question: 'Q', date: '2020-12-14' })
     await act('source', { title: 'Source', url: 'https://example.org', edition: '1' })
     const f = {
@@ -62,6 +63,8 @@ for (const mode of ['SQLite', 'HTML']) {
       locator: '1',
       passage: 'text',
     }
+    await act('source', { title: 'Reservada', edition: '1', url: 'https://example.org/private', reserved: true })
+    await act('finding', { ...f, citations: [{ source: s.sources[1].id, locator: '1', passage: 'texto' }] }, 400)
     await act('finding', f)
     await act('finding', { ...f, rev: 1 }, 409)
     const assignment = { due: '2026-12-15', method: 'test', limits: 'test' }

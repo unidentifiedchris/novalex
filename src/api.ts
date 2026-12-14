@@ -29,12 +29,25 @@ export async function api(req: Request, env: any, user: any) {
       { college, role, name } = user
     check(roles.includes(role) && college && name)
     const live = !!(env.TRELLO_KEY && env.TRELLO_TOKEN && env.TRELLO_LIST && env.TRELLO_MEMBER && env.TRELLO_BOARD)
+    const readStudy = (body: string) => {
+      const study = JSON.parse(body)
+      const current = study.versions.at(-1)
+      if (
+        env.PILOT_USERS &&
+        current.state === 'review' &&
+        current.reviewer === 'Revisor' &&
+        !current.coordinator
+      ) {
+        current.reviewer = env.REVIEWER
+      }
+      return study
+    }
     if (req.method === 'GET') {
       const { results } = await db
         .prepare('SELECT body FROM dossiers WHERE college=? ORDER BY rowid DESC')
         .bind(college)
         .all()
-      return send({ user, live, studies: results.map((r: any) => JSON.parse(r.body)) })
+      return send({ user, live, studies: results.map((r: any) => readStudy(r.body)) })
     }
     check(
       req.method === 'POST' &&
@@ -73,7 +86,7 @@ export async function api(req: Request, env: any, user: any) {
       .bind(field('id'), college)
       .first()
     check(row)
-    const s = JSON.parse(row.body),
+    const s = readStudy(row.body),
       v = s.versions.at(-1),
       n = s.versions.length
     if (b.rev !== s.rev) return send({ error: 'El estudio cambió. Recarga la página.' }, 409)
@@ -116,6 +129,7 @@ export async function api(req: Request, env: any, user: any) {
           id: uid(),
           title: field('title'),
           edition: field('edition'),
+          validity: b.validity ? field('validity') : '',
           url: link(field('url')),
           reserved: !!b.reserved,
         })

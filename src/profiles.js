@@ -15,6 +15,7 @@ function pilotDirectory(env) {
     users.some(
       (u) =>
         !Object.hasOwn(demoNames, u.role) ||
+        typeof u.id !== 'string' ||
         !/^[-a-z0-9_]+$/i.test(u.id) ||
         typeof u.name !== 'string' ||
         !u.name.trim() ||

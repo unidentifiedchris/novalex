@@ -179,7 +179,7 @@ function study() {
 function sources() {
   return `<div class="row between"><h2>Fuentes del estudio</h2>${btn('source', '＋ Añadir fuente', '', permission('author', 'draft'))}</div>
  <p>El investigador verifica la vigencia a la fecha de corte. Las fuentes reservadas quedan fuera de la consulta y de las citas.</p>
- ${s.sources.map((x) => `<article>${tag(x.reserved ? 'Reservada' : 'Admitida')}<h3>${esc(x.title)}</h3>${esc(x.edition)} · ${anchor(x.url, 'Abrir original')}</article>`).join('') || '<p>Aún no se han registrado documentos.</p>'}${sec('tab:1', 'Continuar a investigación →')}`
+ ${s.sources.map((x) => `<article>${tag(x.reserved ? 'Reservada' : 'Admitida')}<h3>${esc(x.title)}</h3>${esc(x.edition)} · ${anchor(x.url, 'Abrir original')}<p>Vigencia y reformas · ${esc(x.validity || 'Sin constancia registrada')}</p></article>`).join('') || '<p>Aún no se han registrado documentos.</p>'}${sec('tab:1', 'Continuar a investigación →')}`
 }
 
 const admitted = () => s.sources.filter((x) => !x.reserved)
@@ -203,7 +203,7 @@ function evidence(f) {
   return [f, ...(f.citations || [])]
     .map(
       (c) =>
-        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}`,
+        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}<small>Vigencia y reformas · ${esc(src(c).validity || 'Sin constancia registrada')}</small>`,
     )
     .join('')
 }
@@ -258,7 +258,8 @@ function report() {
  <h2>${esc(s.title)}</h2><p>${esc(s.question)} · Corte al ${esc(day(s.date))}</p>
  ${v.method ? `<p><b>Método</b> · ${esc(v.method)}<br><b>Limitaciones</b> · ${esc(v.limits)}</p>` : ''}
  ${v.findings.map((f, j) => `<article><h3>${j + 1}. ${esc(f.claim)}</h3>${evidence(f)}<p>${f.checked ? 'Cotejado por ' + esc(f.checker) + ' · ' + date(f.at) : 'Pendiente de cotejo'}</p></article>`).join('') || '<p>Sin hallazgos registrados.</p>'}
- <h3>Decisiones</h3>${s.versions.map((x, j) => `<p>Versión ${j + 1} · ${states[x.state]} ${esc(x.code)}<br>${x.coordinator ? 'Solicitud de ' + esc(x.coordinator) + ' · ' : ''}${esc(x.acceptedBy || x.reviewer)} ${x.decided ? date(x.decided) : ''} ${esc(x.reason)}</p>`).join('')}
+ <h3>Decisiones</h3><p>Estudio abierto por ${esc(s.log[0].name)} · ${date(s.log[0].at)}</p>
+ ${data.user.local ? '<p>Simulación con perfiles de prueba. Los cargos no identifican a personas reales.</p>' : '<p>Las decisiones identifican a los usuarios del estudio. Este registro no constituye una firma digital.</p>'}${s.versions.map((x, j) => `<p>Versión ${j + 1} · ${states[x.state]} ${esc(x.code)}<br>${x.coordinator ? 'Solicitud de ' + esc(x.coordinator) + ' · ' : ''}${x.reviewer ? 'Revisión de ' + esc(x.acceptedBy || x.reviewer) : ''} ${x.decided ? date(x.decided) : ''} ${esc(x.reason)}</p>`).join('')}
  ${v.by ? 'Emisión autorizada por ' + esc(v.by) + ' · ' + date(v.authorized) : 'Pendiente de autorización'}</div>`
 }
 function historyView() {
@@ -325,7 +326,8 @@ function showForm(a, i) {
       'Añadir fuente',
       '<p>Identifica la norma, el emisor, el número y la fecha de la Gaceta Oficial. Comprueba su vigencia antes de citarla.</p>' +
         field('title', 'Documento y emisor') +
-        field('edition', 'Edición o fecha') +
+        field('edition', 'Número y fecha de Gaceta Oficial o edición de la fuente') +
+        '<label>Vigencia y reformas consideradas (opcional)<textarea name="validity" maxlength="30000" placeholder="Indica qué publicación consultaste y qué reformas aplicaban a la fecha de corte."></textarea></label>' +
         field('url', 'Enlace HTTPS', '', 'url') +
         '<label><input type="checkbox" name="reserved"> Reservada · excluir de la consulta</label>',
     )

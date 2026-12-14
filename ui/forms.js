@@ -48,7 +48,8 @@ function showForm(a, i) {
       'Añadir fuente',
       '<p>Identifica la norma, el emisor, el número y la fecha de la Gaceta Oficial. Comprueba su vigencia antes de citarla.</p>' +
         field('title', 'Documento y emisor') +
-        field('edition', 'Edición o fecha') +
+        field('edition', 'Número y fecha de Gaceta Oficial o edición de la fuente') +
+        '<label>Vigencia y reformas consideradas (opcional)<textarea name="validity" maxlength="30000" placeholder="Indica qué publicación consultaste y qué reformas aplicaban a la fecha de corte."></textarea></label>' +
         field('url', 'Enlace HTTPS', '', 'url') +
         '<label><input type="checkbox" name="reserved"> Reservada · excluir de la consulta</label>',
     )

@@ -1,20 +1,3 @@
-function profiles() {
-  const notes = {
-    shared: 'Elige un perfil para entrar. El equipo comparte los estudios del colegio.',
-    local:
-      'Simulación en este equipo. Los estudios se guardan en el servidor local. Usa solo datos públicos de prueba.',
-    offline:
-      'Simulación en este navegador. Los estudios se guardan aquí y no se comparten con otros equipos. Usa solo datos públicos de prueba.',
-    access: 'Tu cuenta determina las funciones disponibles.',
-  }
-  return `<section class="intro"><div class="eyebrow">Acceso al espacio de trabajo</div><h1>¿Quién va a trabajar?</h1><p>${notes[directory.mode]}</p></section>
- <div class="profiles">${directory.profiles.map(({ name, role }, i) => `<button class="person" data-k="user:${i}"><span class="monogram">${esc(name.slice(0, 1))}</span><strong>${esc(name)}</strong>${name !== roles[role] ? tag(roles[role]) : ''}<span>${duties[role]}</span><b>Entrar →</b></button>`).join('')}</div>`
-}
-function menu() {
-  return `<section class="intro"><div class="eyebrow">Menú principal</div><h1>Estudios jurídicos</h1><p>${duties[role]}</p>
- <div class="row">${btn('create', '＋ Nuevo estudio', '', permission('author'))}${sec('example', 'Abrir estudio de ejemplo', permission('author'))}${sec('reload', 'Actualizar lista')}</div></section>
- <h2>Estudios del colegio</h2>${data.studies.map((x) => `<button class="studyRow" data-k="open:${x.id}"><span><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))}</small><strong>${esc(x.title)}</strong></span>${tag(states[x.versions.at(-1).state])}<b>→</b></button>`).join('') || '<p>Todavía no hay estudios. El investigador puede crear el primero.</p>'}`
-}
 function render() {
   v = s?.versions.at(-1)
   n = s?.versions.length
@@ -25,10 +8,11 @@ function route() {
   const id = location.hash.slice(1)
   s = data.studies.find((x) => x.id === id)
   screen = !id ? 'home' : s ? 'study' : 'missing'
+  const current = s?.versions.at(-1)
   tab =
-    s?.versions.at(-1).state === 'review'
+    current?.state === 'review' || (role === 'coordinator' && current?.state === 'draft')
       ? 2
-      : ['accepted', 'authorized'].includes(s?.versions.at(-1).state)
+      : ['accepted', 'authorized'].includes(current?.state)
         ? 3
         : 0
   render()

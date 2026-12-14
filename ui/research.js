@@ -1,6 +1,6 @@
 const admitted = () => s.sources.filter((x) => !x.reserved)
 const prompt = () =>
-  `Pregunta: ${s.question}\nFecha de corte: ${s.date}\nUsa solo los documentos seleccionados:\n${admitted()
+  `Pregunta: ${s.question}\nFecha de corte: ${day(s.date)}\nUsa solo los documentos seleccionados:\n${admitted()
     .map((x) => x.title + ' · ' + x.edition + ' ' + x.url)
     .join(
       '\n',
@@ -19,22 +19,23 @@ function evidence(f) {
   return [f, ...(f.citations || [])]
     .map(
       (c) =>
-        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}<small>Vigencia y reformas · ${esc(src(c).validity || 'Sin constancia registrada')}</small>`,
+        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}${validity(src(c))}`,
     )
     .join('')
 }
 function finding(f, i, controls = '') {
-  return `<article><div class="row between"><span class="eyebrow">Hallazgo ${i + 1}</span>${tag(f.checked ? 'Citas cotejadas' : 'Sin cotejar')}</div><h3>${esc(f.claim)}</h3>${evidence(f)}
+  return `<article><div class="row between"><span class="eyebrow">Hallazgo ${i + 1}</span>${tag(f.checked ? 'Texto cotejado' : 'Sin cotejar')}</div><h3>${esc(f.claim)}</h3>${evidence(f)}
  ${f.objection ? `<p class="box">Observación · ${esc(f.objection)}</p>` : ''}
  <details><summary>Consulta y respuesta de Harvey</summary><pre>${esc(f.prompt)}</pre><div class="markdown">${markdown(f.response)}</div></details>${controls}</article>`
 }
 function research() {
-  const why =
-    permission('author', 'draft') || (!admitted().length ? 'Añade una fuente admitida para continuar.' : '')
-  return `<h2>Investigación con Harvey</h2>
- <p>Copia la consulta, abre Harvey y selecciona los originales. Pega la respuesta al registrar el hallazgo. NovaLex no envía los documentos.</p>
- <div class="box"><strong>Consulta preparada</strong><pre>${esc(prompt())}</pre>
- <div class="row">${btn('copy', 'Copiar consulta', '', !admitted().length ? 'Faltan fuentes admitidas.' : '')}${sec('harvey', 'Abrir Harvey en otra ventana ↗')}</div></div>
- <div class="row between">${btn('finding', '＋ Registrar hallazgo', '', why)}${sec('tab:2', 'Ir a revisión →')}</div>
- ${v.findings.map((f, i) => finding(f, i, sec('finding:' + i, 'Editar hallazgo', why))).join('')}`
+  const why = permission('author', 'draft') || (!admitted().length ? 'Añade una fuente admitida.' : '')
+  const steps = `<div class="steps">
+ <div><b>1. Prepara la consulta</b>${sec('copy', 'Copiar consulta', !admitted().length ? 'Faltan fuentes admitidas.' : '')}</div>
+ <div><b>2. Selecciona los originales</b>${sec('harvey', 'Abrir Harvey ↗')}</div>
+ <div><b>3. Pega la respuesta</b>${btn('finding', 'Registrar hallazgo', '', why)}</div></div>
+ <details><summary>Ver consulta y fuentes (${admitted().length})</summary><p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre></details>`
+  return `${v.state === 'draft' ? steps : ''}
+ <div class="row between"><h2>Hallazgos (${v.findings.length})</h2>${sec('tab:2', 'Ver sección de revisión →')}</div>
+ ${v.findings.map((f, i) => finding(f, i, v.state === 'draft' ? sec('finding:' + i, 'Editar hallazgo', why) : '')).join('')}`
 }

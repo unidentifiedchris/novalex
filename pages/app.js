@@ -40,10 +40,13 @@ let data,
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const roles = { author: 'Investigador', coordinator: 'Coordinador', reviewer: 'Revisor', approver: 'Responsable' }
 const duties = {
-  author: 'Formula la pregunta, incorpora fuentes y corrige los hallazgos.',
-  coordinator: 'Envía el estudio a revisión y da seguimiento a la tarjeta de Trello.',
-  reviewer: 'Coteja las citas, evalúa las conclusiones y solicita cambios o acepta el estudio.',
-  approver: 'Examina el informe revisado y autoriza su emisión.',
+  author: 'Registra fuentes, hallazgos y correcciones.',
+  coordinator: 'Asigna la revisión y coordina el seguimiento.',
+  reviewer: 'Coteja las citas y evalúa las conclusiones.',
+  approver: 'Revisa el informe y autoriza su emisión.',
+}
+function restricted(label, controls) {
+  return `<details class="restricted"><summary>${esc(label)}</summary><div class="row">${controls}</div></details>`
 }
 const states = {
   draft: 'En preparación',
@@ -95,21 +98,51 @@ async function call(body) {
 
 function profiles() {
   const notes = {
-    shared: 'Elige un perfil para entrar. El equipo comparte los estudios del colegio.',
-    local:
-      'Simulación en este equipo. Los estudios se guardan en el servidor local. Usa solo datos públicos de prueba.',
-    offline:
-      'Simulación en este navegador. Los estudios se guardan aquí y no se comparten con otros equipos. Usa solo datos públicos de prueba.',
+    shared: 'Perfiles de demostración con nombres ficticios. El equipo comparte los estudios.',
+    local: 'Simulación en este equipo. Usa únicamente datos públicos de prueba.',
+    offline: 'Simulación en este navegador. Solo se guardan datos en este dispositivo.',
     access: 'Tu cuenta determina las funciones disponibles.',
   }
-  return `<section class="intro"><div class="eyebrow">Acceso al espacio de trabajo</div><h1>¿Quién va a trabajar?</h1><p>${notes[directory.mode]}</p></section>
- <div class="profiles">${directory.profiles.map(({ name, role }, i) => `<button class="person" data-k="user:${i}"><span class="monogram">${esc(name.slice(0, 1))}</span><strong>${esc(name)}</strong>${name !== roles[role] ? tag(roles[role]) : ''}<span>${duties[role]}</span><b>Entrar →</b></button>`).join('')}</div>`
+  return `<section class="intro"><h1>¿Qué función vas a desempeñar?</h1><p>${notes[directory.mode]}</p></section>
+ <div class="profiles">${directory.profiles.map(({ name, role }, i) => `<button class="person" data-k="user:${i}"><strong>${roles[role]}</strong>${name !== roles[role] ? `<span class="profileName">${esc(name)}</span>` : ''}<span>${duties[role]}</span><b>Entrar como ${roles[role].toLowerCase()} →</b></button>`).join('')}</div>`
+}
+function needsAction(current, user) {
+  switch (user.role) {
+    case 'author':
+      return current.state === 'draft' || current.state === 'returned'
+    case 'coordinator':
+      return (
+        (current.state === 'draft' && current.findings.length > 0) || (current.state === 'review' && !current.card)
+      )
+    case 'reviewer':
+      return current.state === 'review' && current.reviewer === user.name
+    case 'approver':
+      return current.state === 'accepted'
+  }
+}
+function studyRow(x) {
+  const current = x.versions.at(-1)
+  return `<button class="studyRow" data-k="open:${x.id}"><span><strong>${esc(x.title)}</strong><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))} · Versión ${x.versions.length}</small></span>${current.state === 'review' && current.due ? `<span>Vence el ${esc(day(current.due))}</span>` : ''}${tag(states[current.state])}<b>→</b></button>`
 }
 function menu() {
-  return `<section class="intro"><div class="eyebrow">Menú principal</div><h1>Estudios jurídicos</h1><p>${duties[role]}</p>
- <div class="row">${btn('create', '＋ Nuevo estudio', '', permission('author'))}${sec('example', 'Abrir estudio de ejemplo', permission('author'))}${sec('reload', 'Actualizar lista')}</div></section>
- <h2>Estudios del colegio</h2>${data.studies.map((x) => `<button class="studyRow" data-k="open:${x.id}"><span><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))}</small><strong>${esc(x.title)}</strong></span>${tag(states[x.versions.at(-1).state])}<b>→</b></button>`).join('') || '<p>Todavía no hay estudios. El investigador puede crear el primero.</p>'}`
+  const headings = {
+    author: 'En preparación o corrección',
+    coordinator: 'Pendientes de coordinación',
+    reviewer: 'Pendientes de mi revisión',
+    approver: 'Pendientes de mi autorización',
+  }
+  const pending = [],
+    others = []
+  for (const x of data.studies) (needsAction(x.versions.at(-1), data.user) ? pending : others).push(x)
+  const create =
+    btn('create', '＋ Nuevo estudio', '', permission('author')) +
+    sec('example', 'Abrir ejemplo', permission('author'))
+  return `<div class="row between"><h1>Estudios jurídicos</h1><div class="row">${role === 'author' ? create : ''}${sec('reload', 'Actualizar')}</div></div>
+ <h2>${headings[role]} (${pending.length})</h2>${pending.map(studyRow).join('') || '<p class="empty">Estás al día. No hay estudios pendientes para tu perfil.</p>'}
+ ${others.length ? `<h2>Otros estudios del colegio (${others.length})</h2>${others.map(studyRow).join('')}` : ''}
+ ${role !== 'author' ? restricted('Creación de estudios · Investigador', create) : ''}`
 }
+
 function render() {
   v = s?.versions.at(-1)
   n = s?.versions.length
@@ -120,10 +153,11 @@ function route() {
   const id = location.hash.slice(1)
   s = data.studies.find((x) => x.id === id)
   screen = !id ? 'home' : s ? 'study' : 'missing'
+  const current = s?.versions.at(-1)
   tab =
-    s?.versions.at(-1).state === 'review'
+    current?.state === 'review' || (role === 'coordinator' && current?.state === 'draft')
       ? 2
-      : ['accepted', 'authorized'].includes(s?.versions.at(-1).state)
+      : ['accepted', 'authorized'].includes(current?.state)
         ? 3
         : 0
   render()
@@ -153,35 +187,29 @@ async function enter() {
 
 function study() {
   const count = v.findings.filter((f) => f.checked).length
-  const guide = {
-    draft:
-      n === 1
-        ? 'El investigador prepara las fuentes y los hallazgos. El coordinador envía el estudio cuando esté listo.'
-        : 'Corrige los hallazgos copiados de la versión anterior. El coordinador debe solicitar otra revisión.',
-    review:
-      'El contenido queda cerrado durante la revisión. El revisor puede aceptar el estudio o pedir correcciones.',
-    returned:
-      'El investigador puede crear una copia para corregirla. La entrega anterior se conserva en el historial.',
-    accepted: 'El revisor aceptó las conclusiones. El responsable debe leer el informe y autorizar su emisión.',
-    authorized: 'El informe está listo para imprimir o guardar como PDF.',
-  }
-  return `<div class="row between"><span class="eyebrow">EST-${s.id.slice(0, 8)} · Corte al ${esc(day(s.date))}</span>${tag(states[v.state])}</div>
- <h1>${esc(s.title)}</h1><p class="question">${esc(s.question)}</p>
- <div class="box"><strong>${n === 1 ? 'Primera versión' : 'Versión ' + n + ' · Corrección de la versión ' + (n - 1)}</strong> · ${guide[v.state]}
- ${v.reason || (v.state === 'draft' && n > 1) ? `<p><b>Observación del revisor</b> · ${esc(v.reason || s.versions[n - 2].reason)}</p>` : ''}
- ${v.state === 'returned' ? btn('revise', 'Crear versión ' + (n + 1) + ' para corregir', '', permission('author')) : ''}</div>
- <nav>${['Fuentes', 'Investigación', 'Revisión', 'Informe e historial'].map((t, i) => btn('tab:' + i, t, i === tab ? 'active' : '')).join('')}</nav>
- ${[sources, research, () => review(count), historyView][tab]()}`
+  const previous = s.versions[n - 2]
+  const correction = v.reason || (v.state === 'draft' && previous?.reason)
+  return `<div class="row between"><span class="eyebrow">EST-${s.id.slice(0, 8)} · Versión ${n} · Corte al ${esc(day(s.date))}</span>${tag(states[v.state])}</div>
+ <h1 class="studyTitle">${esc(s.title)}</h1><p class="question">${esc(s.question)}</p>
+ ${correction ? `<div class="box"><b>Corrección solicitada</b> · ${esc(correction)}${v.state === 'returned' ? btn('revise', 'Crear versión ' + (n + 1) + ' para corregir', '', permission('author')) : ''}</div>` : ''}
+ <nav>${['Fuentes', 'Investigación', 'Revisión', 'Informe', 'Historial'].map((t, i) => btn('tab:' + i, t, i === tab ? 'active' : '')).join('')}</nav>
+ ${[sources, research, () => review(count), reportView, historyView][tab]()}`
+}
+function validity(source) {
+  return source.validity
+    ? `<p class="validity">Vigencia y reformas · ${esc(source.validity)}</p>`
+    : '<span class="warning">Vigencia al corte sin documentar</span>'
 }
 function sources() {
-  return `<div class="row between"><h2>Fuentes del estudio</h2>${btn('source', '＋ Añadir fuente', '', permission('author', 'draft'))}</div>
- <p>El investigador verifica la vigencia a la fecha de corte. Las fuentes reservadas quedan fuera de la consulta y de las citas.</p>
- ${s.sources.map((x) => `<article>${tag(x.reserved ? 'Reservada' : 'Admitida')}<h3>${esc(x.title)}</h3>${esc(x.edition)} · ${anchor(x.url, 'Abrir original')}<p>Vigencia y reformas · ${esc(x.validity || 'Sin constancia registrada')}</p></article>`).join('') || '<p>Aún no se han registrado documentos.</p>'}${sec('tab:1', 'Continuar a investigación →')}`
+  const add = btn('source', '＋ Añadir fuente', '', permission('author', 'draft'))
+  return `<div class="row between"><h2>Fuentes del estudio</h2>${v.state === 'draft' ? add : ''}</div>
+ ${s.sources.map((x) => `<article><div class="row between"><h3>${esc(x.title)}</h3>${anchor(x.url, 'Abrir original')}</div>${esc(x.edition)} · ${x.reserved ? 'Reservada · Excluida de la consulta y las citas' : validity(x)}</article>`).join('') || '<p class="empty">Aún no se han registrado fuentes.</p>'}
+ ${admitted().length ? sec('tab:1', 'Continuar a investigación →') : ''}`
 }
 
 const admitted = () => s.sources.filter((x) => !x.reserved)
 const prompt = () =>
-  `Pregunta: ${s.question}\nFecha de corte: ${s.date}\nUsa solo los documentos seleccionados:\n${admitted()
+  `Pregunta: ${s.question}\nFecha de corte: ${day(s.date)}\nUsa solo los documentos seleccionados:\n${admitted()
     .map((x) => x.title + ' · ' + x.edition + ' ' + x.url)
     .join(
       '\n',
@@ -200,24 +228,25 @@ function evidence(f) {
   return [f, ...(f.citations || [])]
     .map(
       (c) =>
-        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}<small>Vigencia y reformas · ${esc(src(c).validity || 'Sin constancia registrada')}</small>`,
+        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}${validity(src(c))}`,
     )
     .join('')
 }
 function finding(f, i, controls = '') {
-  return `<article><div class="row between"><span class="eyebrow">Hallazgo ${i + 1}</span>${tag(f.checked ? 'Citas cotejadas' : 'Sin cotejar')}</div><h3>${esc(f.claim)}</h3>${evidence(f)}
+  return `<article><div class="row between"><span class="eyebrow">Hallazgo ${i + 1}</span>${tag(f.checked ? 'Texto cotejado' : 'Sin cotejar')}</div><h3>${esc(f.claim)}</h3>${evidence(f)}
  ${f.objection ? `<p class="box">Observación · ${esc(f.objection)}</p>` : ''}
  <details><summary>Consulta y respuesta de Harvey</summary><pre>${esc(f.prompt)}</pre><div class="markdown">${markdown(f.response)}</div></details>${controls}</article>`
 }
 function research() {
-  const why =
-    permission('author', 'draft') || (!admitted().length ? 'Añade una fuente admitida para continuar.' : '')
-  return `<h2>Investigación con Harvey</h2>
- <p>Copia la consulta, abre Harvey y selecciona los originales. Pega la respuesta al registrar el hallazgo. NovaLex no envía los documentos.</p>
- <div class="box"><strong>Consulta preparada</strong><pre>${esc(prompt())}</pre>
- <div class="row">${btn('copy', 'Copiar consulta', '', !admitted().length ? 'Faltan fuentes admitidas.' : '')}${sec('harvey', 'Abrir Harvey en otra ventana ↗')}</div></div>
- <div class="row between">${btn('finding', '＋ Registrar hallazgo', '', why)}${sec('tab:2', 'Ir a revisión →')}</div>
- ${v.findings.map((f, i) => finding(f, i, sec('finding:' + i, 'Editar hallazgo', why))).join('')}`
+  const why = permission('author', 'draft') || (!admitted().length ? 'Añade una fuente admitida.' : '')
+  const steps = `<div class="steps">
+ <div><b>1. Prepara la consulta</b>${sec('copy', 'Copiar consulta', !admitted().length ? 'Faltan fuentes admitidas.' : '')}</div>
+ <div><b>2. Selecciona los originales</b>${sec('harvey', 'Abrir Harvey ↗')}</div>
+ <div><b>3. Pega la respuesta</b>${btn('finding', 'Registrar hallazgo', '', why)}</div></div>
+ <details><summary>Ver consulta y fuentes (${admitted().length})</summary><p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre></details>`
+  return `${v.state === 'draft' ? steps : ''}
+ <div class="row between"><h2>Hallazgos (${v.findings.length})</h2>${sec('tab:2', 'Ver sección de revisión →')}</div>
+ ${v.findings.map((f, i) => finding(f, i, v.state === 'draft' ? sec('finding:' + i, 'Editar hallazgo', why) : '')).join('')}`
 }
 
 function trelloPanel() {
@@ -230,19 +259,59 @@ function trelloPanel() {
       ? 'Busca el código en Trello antes de crear otra tarjeta para evitar duplicados.'
       : 'Busca el código en Trello. Si no existe, crea la tarjeta con los datos de abajo y pega su enlace aquí.'
   return `<div class="box"><h3>Seguimiento en Trello · ${esc(v.code)}</h3>
- <p>Revisor · ${esc(v.reviewer)} · Vence el ${esc(day(v.due))} a las 17:00</p>
- <strong>${esc(v.syncError || v.sync)}${v.synced ? ' · ' + date(v.synced) : ''}</strong><p>${note}</p>
+ <p>Asignado a ${esc(v.reviewer)}</p>
+ <strong>${esc(v.syncError || v.sync)}${v.synced ? ' · ' + date(v.synced) : ''}</strong><p>${v.card || role === 'coordinator' ? note : 'El coordinador vincula la tarjeta de esta revisión.'}</p>
  <div class="row">${v.card ? anchor(v.card, 'Abrir tarjeta') + sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div></div>`
+}
+function changes() {
+  const old = s.versions[n - 2]
+  if (!old?.reason) return ''
+  const changed = v.findings.flatMap((f, i) => {
+    const prior = old.findings.find((x) => x.id === f.id)
+    if (!prior) return ['Hallazgo ' + (i + 1) + ' añadido']
+    const fields = ['claim', 'passage', 'locator', 'source', 'citations', 'response', 'prompt']
+    return fields.some((k) => JSON.stringify(prior[k]) !== JSON.stringify(f[k]))
+      ? ['Hallazgo ' + (i + 1) + ' modificado']
+      : []
+  })
+  return `<div class="correction"><b>Observación de la versión ${n - 1}</b> · ${esc(old.reason)}<small>${changed.join(' · ') || 'Sin cambios en los hallazgos'} · ${sec('tab:4', 'Comparar versiones')}</small></div>`
 }
 function review(count) {
   const why =
     permission('reviewer', 'review') || (data.user.name !== v.reviewer ? 'Asignado a ' + v.reviewer + '.' : '')
-  return `<h2>Revisión del estudio</h2>${trelloPanel()}
- ${btn('submit', 'Solicitar revisión', '', permission('coordinator', 'draft') || (!v.findings.length ? 'Registra al menos un hallazgo.' : ''))}
- <h3>Hallazgos cotejados · ${count} de ${v.findings.length}</h3>
- <p>Abre cada original y comprueba el texto y la ubicación de todas las citas del hallazgo. Después evalúa si justifican la conclusión.</p>
- ${v.findings.map((f, i) => finding(f, i, `<div class="row">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo de citas', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>`)).join('')}
- <div class="row">${sec('return', 'Solicitar cambios', why)}${btn('accept', 'Aceptar conclusiones', '', why || (!count || count !== v.findings.length ? 'Coteja todos los hallazgos.' : ''))}${sec('tab:3', 'Ver informe →')}</div>`
+  const submit = btn(
+    'submit',
+    'Solicitar revisión',
+    '',
+    permission('coordinator', 'draft') || (!v.findings.length ? 'Faltan hallazgos.' : ''),
+  )
+  const missing = v.findings.filter((f) => [f, ...(f.citations || [])].some((c) => !src(c).validity)).length
+  const decision =
+    btn(
+      'accept',
+      'Aceptar conclusiones',
+      '',
+      why || (!count || count !== v.findings.length ? 'Coteja todos los hallazgos.' : ''),
+    ) + sec('return', 'Devolver el estudio', why)
+  const actions =
+    v.state === 'draft'
+      ? submit
+      : v.state === 'review'
+        ? why
+          ? restricted('Decisión del revisor', decision)
+          : decision
+        : sec('tab:3', 'Ver informe →')
+  const tracking = v.code
+    ? `<details class="tracking" ${role === 'coordinator' && v.state === 'review' && !v.card ? 'open' : ''}><summary>Trello · ${esc(v.syncError || v.sync)}</summary>${trelloPanel()}</details>`
+    : ''
+  return `<div class="workspace"><section><h2>Hallazgos (${v.findings.length})</h2>${changes()}
+ ${v.findings.map((f, i) => finding(f, i, !why ? `<div class="row between">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>` : '')).join('') || '<p>El investigador debe registrar un hallazgo para iniciar la revisión.</p>'}
+ ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
+ ${v.due ? `<p>${esc(v.reviewer)} · ${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + esc(day(v.due)) + ' a las 17:00'}</p>` : ''}
+ <progress max="${v.findings.length || 1}" value="${count}"></progress>
+ <small>${count} de ${v.findings.length} hallazgos cotejados</small>
+ ${missing ? `<p class="warning">Vigencia sin documentar en ${missing} de ${v.findings.length} hallazgos.</p>` : ''}
+ ${actions}</aside></div>`
 }
 
 function elapsed(start, end) {
@@ -256,14 +325,39 @@ function report() {
  ${v.method ? `<p><b>Método</b> · ${esc(v.method)}<br><b>Limitaciones</b> · ${esc(v.limits)}</p>` : ''}
  ${v.findings.map((f, j) => `<article><h3>${j + 1}. ${esc(f.claim)}</h3>${evidence(f)}<p>${f.checked ? 'Cotejado por ' + esc(f.checker) + ' · ' + date(f.at) : 'Pendiente de cotejo'}</p></article>`).join('') || '<p>Sin hallazgos registrados.</p>'}
  <h3>Decisiones</h3><p>Estudio abierto por ${esc(s.log[0].name)} · ${date(s.log[0].at)}</p>
- ${data.user.local ? '<p>Simulación con perfiles de prueba. Los cargos no identifican a personas reales.</p>' : '<p>Las decisiones identifican a los usuarios del estudio. Este registro no constituye una firma digital.</p>'}${s.versions.map((x, j) => `<p>Versión ${j + 1} · ${states[x.state]} ${esc(x.code)}<br>${x.coordinator ? 'Solicitud de ' + esc(x.coordinator) + ' · ' : ''}${x.reviewer ? 'Revisión de ' + esc(x.acceptedBy || x.reviewer) : ''} ${x.decided ? date(x.decided) : ''} ${esc(x.reason)}</p>`).join('')}
+ ${data.user.local || directory?.mode === 'shared' ? '<p>Simulación con perfiles de prueba. Los perfiles son ficticios.</p>' : '<p>Las decisiones identifican a los usuarios del estudio. Este registro no constituye una firma digital.</p>'}${s.versions.map((x, j) => `<p>Versión ${j + 1} · ${states[x.state]} ${esc(x.code)}<br>${x.coordinator ? 'Solicitud de ' + esc(x.coordinator) + ' · ' : ''}${x.reviewer ? 'Revisión de ' + esc(x.acceptedBy || x.reviewer) : ''} ${x.decided ? date(x.decided) : ''} ${esc(x.reason)}</p>`).join('')}
  ${v.by ? 'Emisión autorizada por ' + esc(v.by) + ' · ' + date(v.authorized) : 'Pendiente de autorización'}</div>`
 }
+function reportView() {
+  const approved = v.state === 'authorized'
+  const action = approved
+    ? btn('print', 'Imprimir / Guardar PDF')
+    : v.state === 'accepted'
+      ? btn(
+          'authorize',
+          'Autorizar emisión',
+          '',
+          permission('approver') || (s.date > today() ? 'Espera a la fecha de corte.' : ''),
+        )
+      : sec('tab:2', 'Ver revisión →')
+  return `<div class="workspace"><section><h2>Conclusiones</h2>
+ ${
+   v.findings
+     .map(
+       (f, i) => `<article><h3>${i + 1}. ${esc(f.claim)}</h3>
+ <details><summary>Ver fundamento y citas (${1 + (f.citations?.length || 0)})</summary>${evidence(f)}<p>${f.checked ? 'Cotejado por ' + esc(f.checker) + ' · ' + date(f.at) : 'Pendiente de cotejo'}</p></details></article>`,
+     )
+     .join('') || '<p>No hay conclusiones registradas.</p>'
+ }
+ ${v.method ? `<h3>Método</h3><p>${esc(v.method)}</p><h3>Limitaciones</h3><p>${esc(v.limits)}</p>` : ''}
+ </section><aside><h3>${approved ? 'Informe autorizado' : 'Vista previa'}</h3>
+ ${approved ? `<p>${esc(v.by)} · ${date(v.authorized)}</p>` : v.acceptedBy ? `<p>Revisado por ${esc(v.acceptedBy)}</p>` : '<p>El informe requiere revisión y autorización.</p>'}
+ ${action}${sec('tab:4', 'Consultar decisiones')}
+ <small>${directory.mode === 'access' ? 'El registro no constituye una firma digital.' : 'Simulación con perfiles de prueba.'}</small></aside></div>`
+}
 function historyView() {
-  return `<h2>${v.state === 'authorized' ? 'Informe autorizado' : 'Vista previa del informe'}</h2>${report()}
- <div class="row">${btn('authorize', 'Autorizar emisión', '', permission('approver', 'accepted') || (s.date > today() ? 'Espera a la fecha de corte.' : ''))}${sec('print', 'Imprimir / Guardar PDF', v.state === 'authorized' ? '' : 'Requiere autorización del responsable.')}</div>
- <h2>Historial de entregas</h2>${s.versions[0].sent ? `<p>Preparación inicial · ${elapsed(s.log[0].at, s.versions[0].sent)}</p>` : ''}
- ${s.versions.map((x, i) => `<details><summary>Versión ${i + 1} · ${states[x.state]}</summary>${x.decided ? `<p>Tiempo de revisión · ${elapsed(x.sent, x.decided)}</p>` : ''}<p>${esc(x.reason || x.method)}</p>${x.card ? anchor(x.card, x.code) : ''}${x.findings.map((f, j) => finding(f, j)).join('')}</details>`).join('')}
+  return ` <h2>Historial de entregas</h2>${s.versions[0].sent ? `<p>Preparación inicial · ${elapsed(s.log[0].at, s.versions[0].sent)}</p>` : ''}
+ ${s.versions.map((x, i) => `<details><summary>Versión ${i + 1} · ${states[x.state]}</summary>${x.decided ? `<p>Tiempo de revisión · ${elapsed(x.sent, x.decided)}</p>` : ''}<p>${esc(x.reason || x.method)}</p><p>${x.coordinator ? `Solicitud de ${esc(x.coordinator)} · ` : ''}${esc(x.acceptedBy || x.reviewer)} ${x.decided ? date(x.decided) : ''}</p>${x.by ? `<p>Autorizado por ${esc(x.by)} · ${date(x.authorized)}</p>` : ''}${x.card ? anchor(x.card, x.code) : ''}${x.findings.map((f, j) => finding(f, j)).join('')}</details>`).join('')}
  ${[...s.log]
    .reverse()
    .map(
@@ -360,8 +454,9 @@ function showForm(a, i) {
   if (a === 'return')
     return form(
       a,
-      i === undefined ? 'Solicitar cambios' : 'Objeción al hallazgo ' + (+i + 1),
-      field('reason', 'Motivo y corrección solicitada', '', 'area'),
+      i === undefined ? 'Devolver el estudio' : 'Devolver por objeción al hallazgo ' + (+i + 1),
+      '<p>El estudio volverá al investigador para que prepare una nueva versión.</p>' +
+        field('reason', 'Motivo y corrección solicitada', '', 'area'),
       { finding: v.findings[i]?.id },
     )
   if (a === 'accept')

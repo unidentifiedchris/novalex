@@ -85,8 +85,9 @@ function showForm(a, i) {
   if (a === 'return')
     return form(
       a,
-      i === undefined ? 'Solicitar cambios' : 'Objeción al hallazgo ' + (+i + 1),
-      field('reason', 'Motivo y corrección solicitada', '', 'area'),
+      i === undefined ? 'Devolver el estudio' : 'Devolver por objeción al hallazgo ' + (+i + 1),
+      '<p>El estudio volverá al investigador para que prepare una nueva versión.</p>' +
+        field('reason', 'Motivo y corrección solicitada', '', 'area'),
       { finding: v.findings[i]?.id },
     )
   if (a === 'accept')

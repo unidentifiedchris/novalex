@@ -437,3 +437,181 @@ legend {
     content: ' (' attr(href) ')';
   }
 }
+@media screen and (min-width: 1001px) {
+  header .wrap {
+    padding: 14px 0;
+  }
+  main {
+    padding-top: 30px;
+  }
+  h1 {
+    font-size: 44px;
+  }
+  .studyTitle {
+    font-size: 36px;
+    margin: 7px 0;
+  }
+  h2 {
+    font-size: 28px;
+    margin: 22px 0 16px;
+  }
+  .question {
+    line-height: 1.45;
+    font-family: inherit;
+    font-size: 18px;
+    margin: 0;
+    max-width: 90ch;
+  }
+  nav {
+    margin: 17px 0 24px;
+    gap: 18px;
+  }
+  nav button {
+    padding: 12px 6px;
+  }
+  nav .active {
+    border-color: transparent;
+    border-bottom-color: var(--pine);
+  }
+  .person {
+    gap: 14px;
+    padding: 24px 20px;
+    border-top: 3px solid #b6975f;
+  }
+  .person strong {
+    font-size: 30px;
+  }
+  .person b {
+    font-size: 14px;
+  }
+  .profileName {
+    color: var(--pine);
+    font-weight: 600;
+  }
+  .person:hover .profileName {
+    color: white;
+  }
+  .intro {
+    padding: 6vh 0 24px;
+  }
+  .studyRow {
+    padding: 18px 22px;
+    margin-bottom: 8px;
+  }
+  .studyRow strong {
+    font-size: 23px;
+    margin: 0 0 6px;
+  }
+  .empty {
+    padding: 18px 20px;
+    background: #e9efeb;
+    border-left: 3px solid var(--pine);
+    max-width: none;
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: white;
+    padding: 22px 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .steps > div {
+    padding: 0 26px;
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 14px;
+  }
+  .steps > div + div {
+    border-left: 1px solid var(--line);
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 36px;
+    align-items: start;
+  }
+  .workspace aside {
+    position: sticky;
+    top: 20px;
+    background: #e8efeb;
+    border-top: 3px solid var(--pine);
+    padding: 22px;
+  }
+  .workspace h2:first-child,
+  aside h3:first-child,
+  article h3:first-child {
+    margin-top: 0;
+  }
+  aside .control,
+  aside > small {
+    margin-top: 16px;
+  }
+  aside progress {
+    width: 100%;
+    accent-color: var(--pine);
+    height: 10px;
+  }
+  .workspace article {
+    padding: 20px 24px;
+  }
+  .workspace article h3 {
+    font-weight: 600;
+    font-size: 19px;
+  }
+  .workspace article details:last-child {
+    margin-bottom: 0;
+  }
+  .correction {
+    border-left: 3px solid #b6975f;
+    padding: 6px 16px;
+    margin-bottom: 16px;
+  }
+  .correction small {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .correction button {
+    padding: 3px 9px;
+    font-size: 14px;
+  }
+  .restricted .row {
+    margin-top: 12px;
+  }
+  .tracking {
+    margin-top: 24px;
+  }
+  .warning {
+    display: block;
+    color: #824719;
+    background: #fff2da;
+    padding: 5px 10px;
+    font-size: 14px;
+    margin: 8px 0;
+    width: fit-content;
+  }
+  .validity {
+    font-size: 15px;
+    margin: 5px 0;
+  }
+  .source {
+    gap: 8px;
+  }
+  article blockquote {
+    margin: 14px 0 8px;
+  }
+  button {
+    padding: 10px 15px;
+  }
+  .person {
+    padding: 25px 20px;
+  }
+  .log {
+    display: grid;
+    grid-template-columns: 330px auto;
+    gap: 14px;
+  }
+}

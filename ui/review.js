@@ -8,17 +8,57 @@ function trelloPanel() {
       ? 'Busca el código en Trello antes de crear otra tarjeta para evitar duplicados.'
       : 'Busca el código en Trello. Si no existe, crea la tarjeta con los datos de abajo y pega su enlace aquí.'
   return `<div class="box"><h3>Seguimiento en Trello · ${esc(v.code)}</h3>
- <p>Revisor · ${esc(v.reviewer)} · Vence el ${esc(day(v.due))} a las 17:00</p>
- <strong>${esc(v.syncError || v.sync)}${v.synced ? ' · ' + date(v.synced) : ''}</strong><p>${note}</p>
+ <p>Asignado a ${esc(v.reviewer)}</p>
+ <strong>${esc(v.syncError || v.sync)}${v.synced ? ' · ' + date(v.synced) : ''}</strong><p>${v.card || role === 'coordinator' ? note : 'El coordinador vincula la tarjeta de esta revisión.'}</p>
  <div class="row">${v.card ? anchor(v.card, 'Abrir tarjeta') + sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div></div>`
+}
+function changes() {
+  const old = s.versions[n - 2]
+  if (!old?.reason) return ''
+  const changed = v.findings.flatMap((f, i) => {
+    const prior = old.findings.find((x) => x.id === f.id)
+    if (!prior) return ['Hallazgo ' + (i + 1) + ' añadido']
+    const fields = ['claim', 'passage', 'locator', 'source', 'citations', 'response', 'prompt']
+    return fields.some((k) => JSON.stringify(prior[k]) !== JSON.stringify(f[k]))
+      ? ['Hallazgo ' + (i + 1) + ' modificado']
+      : []
+  })
+  return `<div class="correction"><b>Observación de la versión ${n - 1}</b> · ${esc(old.reason)}<small>${changed.join(' · ') || 'Sin cambios en los hallazgos'} · ${sec('tab:4', 'Comparar versiones')}</small></div>`
 }
 function review(count) {
   const why =
     permission('reviewer', 'review') || (data.user.name !== v.reviewer ? 'Asignado a ' + v.reviewer + '.' : '')
-  return `<h2>Revisión del estudio</h2>${trelloPanel()}
- ${btn('submit', 'Solicitar revisión', '', permission('coordinator', 'draft') || (!v.findings.length ? 'Registra al menos un hallazgo.' : ''))}
- <h3>Hallazgos cotejados · ${count} de ${v.findings.length}</h3>
- <p>Abre cada original y comprueba el texto y la ubicación de todas las citas del hallazgo. Después evalúa si justifican la conclusión.</p>
- ${v.findings.map((f, i) => finding(f, i, `<div class="row">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo de citas', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>`)).join('')}
- <div class="row">${sec('return', 'Solicitar cambios', why)}${btn('accept', 'Aceptar conclusiones', '', why || (!count || count !== v.findings.length ? 'Coteja todos los hallazgos.' : ''))}${sec('tab:3', 'Ver informe →')}</div>`
+  const submit = btn(
+    'submit',
+    'Solicitar revisión',
+    '',
+    permission('coordinator', 'draft') || (!v.findings.length ? 'Faltan hallazgos.' : ''),
+  )
+  const missing = v.findings.filter((f) => [f, ...(f.citations || [])].some((c) => !src(c).validity)).length
+  const decision =
+    btn(
+      'accept',
+      'Aceptar conclusiones',
+      '',
+      why || (!count || count !== v.findings.length ? 'Coteja todos los hallazgos.' : ''),
+    ) + sec('return', 'Devolver el estudio', why)
+  const actions =
+    v.state === 'draft'
+      ? submit
+      : v.state === 'review'
+        ? why
+          ? restricted('Decisión del revisor', decision)
+          : decision
+        : sec('tab:3', 'Ver informe →')
+  const tracking = v.code
+    ? `<details class="tracking" ${role === 'coordinator' && v.state === 'review' && !v.card ? 'open' : ''}><summary>Trello · ${esc(v.syncError || v.sync)}</summary>${trelloPanel()}</details>`
+    : ''
+  return `<div class="workspace"><section><h2>Hallazgos (${v.findings.length})</h2>${changes()}
+ ${v.findings.map((f, i) => finding(f, i, !why ? `<div class="row between">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>` : '')).join('') || '<p>El investigador debe registrar un hallazgo para iniciar la revisión.</p>'}
+ ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
+ ${v.due ? `<p>${esc(v.reviewer)} · ${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + esc(day(v.due)) + ' a las 17:00'}</p>` : ''}
+ <progress max="${v.findings.length || 1}" value="${count}"></progress>
+ <small>${count} de ${v.findings.length} hallazgos cotejados</small>
+ ${missing ? `<p class="warning">Vigencia sin documentar en ${missing} de ${v.findings.length} hallazgos.</p>` : ''}
+ ${actions}</aside></div>`
 }

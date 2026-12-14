@@ -15,10 +15,13 @@ let data,
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const roles = { author: 'Investigador', coordinator: 'Coordinador', reviewer: 'Revisor', approver: 'Responsable' }
 const duties = {
-  author: 'Formula la pregunta, incorpora fuentes y corrige los hallazgos.',
-  coordinator: 'Envía el estudio a revisión y da seguimiento a la tarjeta de Trello.',
-  reviewer: 'Coteja las citas, evalúa las conclusiones y solicita cambios o acepta el estudio.',
-  approver: 'Examina el informe revisado y autoriza su emisión.',
+  author: 'Registra fuentes, hallazgos y correcciones.',
+  coordinator: 'Asigna la revisión y coordina el seguimiento.',
+  reviewer: 'Coteja las citas y evalúa las conclusiones.',
+  approver: 'Revisa el informe y autoriza su emisión.',
+}
+function restricted(label, controls) {
+  return `<details class="restricted"><summary>${esc(label)}</summary><div class="row">${controls}</div></details>`
 }
 const states = {
   draft: 'En preparación',

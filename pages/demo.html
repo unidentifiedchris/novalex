@@ -719,6 +719,25 @@ function requireEvidence(ctx         ) {
   if (ctx.total <= 0 || ctx.verified !== ctx.total) throw Error('UNVERIFIED')
 }
 
+ function boardClient(env    ){
+  return async (path       ,params     ,method=params?'POST':'GET')=>{
+    const url=new URL('https://api.trello.com/1/'+path)
+    const response=await fetch(url,{
+      method,redirect:'error',headers:{
+        Authorization:'OAuth oauth_consumer_key="'+env.TRELLO_KEY+'", oauth_token="'+env.TRELLO_TOKEN+'"'
+      },
+      body:params?new URLSearchParams(params):undefined,
+      signal:AbortSignal.timeout(10000)
+    })
+    if(!response.ok)throw Error('Trello respondió con código '+response.status)
+    return response.json()
+  }
+}
+ async function boardInfo(env    ){
+ const board=await boardClient(env)('boards/'+env.TRELLO_BOARD+'?fields=name,url,prefs&lists=open&list_fields=name&members=all&member_fields=fullName')
+ return {name:board.name,url:board.url,private:board.prefs.permissionLevel==='private',lists:board.lists.map((l    )=>({name:l.name,initial:l.id===env.TRELLO_LIST})),members:board.members.map((m    )=>({name:m.fullName,defaultReviewer:m.id===env.TRELLO_MEMBER}))}
+}
+
  function reviewCard(study     , version     , origin        ) {
   const count = version.findings.length
   const number = study.versions.length
@@ -783,6 +802,7 @@ function requireEvidence(ctx         ) {
 
 
 
+
 const roles = ['author', 'coordinator', 'reviewer', 'approver']
 function check(ok     , msg = 'Operación no permitida') {
   if (!ok) throw new Error(msg)
@@ -838,6 +858,10 @@ const now = () => new Date().toISOString()
     )
     const b      = await req.json(),
       a = b.action
+    if(a==='board'){
+      check(live && role==='coordinator')
+      return send(await boardInfo(env))
+    }
     const field = (k        ) => {
       const x = b[k]
       check(typeof x === 'string' && x.trim() && x.length <= 30000, 'Revisa el campo ' + k)
@@ -890,20 +914,7 @@ const now = () => new Date().toISOString()
       reason: b.reason,
     }
     const edit = role === 'author' && v.state === 'draft'
-    const trello = async (path        , params      ) => {
-      const url = new URL('https://api.trello.com/1/' + path)
-      const r = await fetch(url, {
-        method: params ? 'POST' : 'GET',
-        headers: {
-          Authorization:
-            'OAuth oauth_consumer_key="' + env.TRELLO_KEY + '", oauth_token="' + env.TRELLO_TOKEN + '"',
-        },
-        body: params ? new URLSearchParams(params) : undefined,
-        signal: AbortSignal.timeout(10000),
-      })
-      check(r.ok, 'Trello no respondió correctamente')
-      return (await r.json())
-    }
+    const trello = boardClient(env)
     switch (a) {
       case 'source':
         check(edit)

@@ -1,7 +1,7 @@
 import { stripTypeScriptTypes } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 const read = (p) => readFileSync(p, 'utf8')
-const core = ['workflow', 'trello', 'findings', 'api']
+const core = ['workflow', 'board', 'trello', 'findings', 'api']
   .map((k) =>
     stripTypeScriptTypes(
       read('src/' + k + '.ts')

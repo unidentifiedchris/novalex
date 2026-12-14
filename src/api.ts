@@ -1,3 +1,4 @@
+import { boardClient, boardInfo } from './board.ts'
 import { recordFinding } from './findings.ts'
 import { reviewCard } from './trello.ts'
 import { transition } from './workflow.ts'
@@ -56,6 +57,10 @@ export async function api(req: Request, env: any, user: any) {
     )
     const b: any = await req.json(),
       a = b.action
+    if(a==='board'){
+      check(live && role==='coordinator')
+      return send(await boardInfo(env))
+    }
     const field = (k: string) => {
       const x = b[k]
       check(typeof x === 'string' && x.trim() && x.length <= 30000, 'Revisa el campo ' + k)
@@ -108,20 +113,7 @@ export async function api(req: Request, env: any, user: any) {
       reason: b.reason,
     }
     const edit = role === 'author' && v.state === 'draft'
-    const trello = async (path: string, params?: any) => {
-      const url = new URL('https://api.trello.com/1/' + path)
-      const r = await fetch(url, {
-        method: params ? 'POST' : 'GET',
-        headers: {
-          Authorization:
-            'OAuth oauth_consumer_key="' + env.TRELLO_KEY + '", oauth_token="' + env.TRELLO_TOKEN + '"',
-        },
-        body: params ? new URLSearchParams(params) : undefined,
-        signal: AbortSignal.timeout(10000),
-      })
-      check(r.ok, 'Trello no respondió correctamente')
-      return (await r.json()) as any
-    }
+    const trello = boardClient(env)
     switch (a) {
       case 'source':
         check(edit)

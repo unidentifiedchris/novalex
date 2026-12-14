@@ -21,7 +21,7 @@ for(const mode of ['SQLite','HTML']){
  const r=await req({id:s?.id,rev:s?.rev,action,...extra})
  const x=await r.json();assert.equal(r.status,status,JSON.stringify(x));if(status===200)s=x
  }
- await act('create',{title:'Example',question:'Q',date:'2026-12-14'})
+ await act('create',{title:'Example',question:'Q',date:'2020-12-14'})
  await act('source',{title:'Source',url:'https://example.org',edition:'1'})
  const f={source:s.sources[0].id,claim:'original',prompt:'q',response:'r',locator:'1',passage:'text'}
  await act('finding',f);await act('finding',{...f,rev:1},409)
@@ -33,7 +33,7 @@ for(const mode of ['SQLite','HTML']){
  const finding=s.versions[0].findings[0].id
  await act('finding',{...f,finding,claim:'corrected'})
  role='coordinator';await act('submit',assignment)
- role='reviewer';await act('check',{finding});await act('accept')
+ role='reviewer';await act('check',{finding});await act('accept',{},400);await act('accept',{supported:true})
  role='approver';await act('authorize')
  const saved=(await (await req()).json()).studies[0]
  assert.equal(saved.versions[0].findings[0].claim,'original')
@@ -55,7 +55,7 @@ test('Trello adapter: create, refresh, timeout and no duplicate retry',async t=>
  t.mock.method(globalThis,'fetch',async(url:URL,opts:any)=>{
  if(opts.method==='POST'){
  writes++
- assert.equal(url.pathname,'/1/cards')
+ assert.equal(url.pathname,'/1/cards');assert.match(opts.body.get('desc'),/Abrir el estudio en NovaLex/);assert.match(opts.body.get('name'),/OBS-/)
  if(writes===2)throw Error('timeout')
  return Response.json({id:'one',shortUrl:'https://trello.com/c/one',idBoard:'board'})
  }
@@ -69,7 +69,7 @@ test('Trello adapter: create, refresh, timeout and no duplicate retry',async t=>
  assert.equal(r.status,expected)
  if(r.ok)s=await r.json()
  }
- await act('create',{title:'S',question:'?',date:'2026-12-14'})
+ await act('create',{title:'S',question:'?',date:'2020-12-14'})
  await act('source',{title:'S',url:'https://example.org',edition:'1'})
  await act('finding',{source:s.sources[0].id,claim:'c',prompt:'p',response:'r',locator:'l',passage:'x'})
  const fields={method:'m',limits:'l',due:'2026-12-15'}

@@ -1,7 +1,13 @@
+import {reviewCard} from './trello.ts'
 import {transition} from './workflow.ts'
 const roles=['author','coordinator','reviewer','approver']
 function check(ok:any,msg='Operación no permitida'){if(!ok)throw new Error(msg)}
 function link(url:string,host?:string){const u=new URL(url);check(u.protocol==='https:'&&(!host||u.hostname===host),'Enlace HTTPS inválido');return u.href}
+function validDate(value:string){
+ check(/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value,'Fecha inválida')
+ return value
+}
+const caracasDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Caracas'}).format(new Date())
 const now=()=>new Date().toISOString()
 export async function api(req:Request,env:any,user:any){
  const send=(value:any,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
@@ -20,7 +26,9 @@ export async function api(req:Request,env:any,user:any){
  const draft=()=>({state:'draft',findings:[],created:now()})
  if(a==='create'){
  check(role==='author')
- const s={id:uid(),rev:1,title:field('title'),question:field('question'),date:field('date'),sources:[],versions:[draft()],log:[{name,role,at:stamp,n:1,label:'Estudio abierto'}]}
+ const date=validDate(field('date'))
+ check(date<=caracasDay(),'La fecha de corte no puede ser futura.')
+ const s={id:uid(),rev:1,title:field('title'),question:field('question'),date,sources:[],versions:[draft()],log:[{name,role,at:stamp,n:1,label:'Estudio abierto'}]}
  await db.prepare('INSERT INTO dossiers VALUES(?,?,?,?)').bind(s.id,college,1,JSON.stringify(s)).run()
  return send(s)
  }
@@ -52,28 +60,39 @@ export async function api(req:Request,env:any,user:any){
  const source=s.sources.find((x:any)=>x.id===b.source&&!x.reserved);check(source,'Selecciona una fuente admitida')
  const old=v.findings.find((x:any)=>x.id===b.finding)
  const f={id:old?.id||uid(),source:source.id,claim:field('claim'),passage:field('passage'),locator:field('locator'),response:field('response'),prompt:field('prompt'),checked:false}
+ check(b.citations===undefined||Array.isArray(b.citations),'Revisa las citas adicionales')
+ const citations=(b.citations??[]).map((c:any)=>{
+ check(s.sources.some((x:any)=>x.id===c.source&&!x.reserved),'Selecciona una fuente admitida')
+ for(const val of [c.passage,c.locator])check(typeof val==='string'&&val.trim()&&val.length<=30000,'Completa la cita adicional')
+ return {source:c.source,locator:c.locator.trim(),passage:c.passage.trim()}
+ })
+ Object.assign(f,{citations})
  if(old)Object.assign(old,f);else v.findings.push(f)
  await save(old?'Hallazgo corregido':'Hallazgo registrado');break}
  case 'submit':{
  v.state=transition(v.state,'submit',ctx)
- v.due=field('due');v.reviewer=env.REVIEWER||'Revisor';v.sent=stamp
+ v.due=validDate(field('due'));v.reviewer=env.REVIEWER||'Revisor';v.sent=stamp
  v.code='OBS-'+s.id.slice(0,8)+'-'+n
- v.method=field('method');v.limits=field('limits')
+ v.coordinator=name;v.method=field('method');v.limits=field('limits')
  v.sync=live?'Pendiente de confirmación':'Manual'
  await save('Revisión solicitada · '+v.code)
  if(live){
  try{
- const card=await trello('cards',{idList:env.TRELLO_LIST,idMembers:env.TRELLO_MEMBER,name:v.code+' · Revisar v'+n,due:new Date(v.due+'T17:00:00-04:00').toISOString(),desc:'Cotejar el pasaje y registrar la decisión en NovaStack. '+new URL(req.url).origin+'/#'+s.id})
- check(card.idBoard===env.TRELLO_BOARD)
+ const card=await trello('cards',{idList:env.TRELLO_LIST,idMembers:env.TRELLO_MEMBER,...reviewCard(s,v,new URL(req.url).origin),due:new Date(v.due+'T17:00:00-04:00').toISOString()})
+ check(card.idBoard===env.TRELLO_BOARD,'Tablero distinto al configurado')
  v.card=link(card.shortUrl,'trello.com');v.cardId=card.id;v.sync='Vinculada'
- }catch{return send(s)}
+ }catch(error:any){
+ v.syncError=error.name==='TimeoutError'||error.message==='timeout'?'Se agotó el tiempo de espera.':error.message==='Tablero distinto al configurado'?error.message:'No se pudo confirmar la tarjeta con Trello.'
+ await save(v.syncError)
+ return send(s)
+ }
  await save('Tarjeta creada')
  }break}
  case 'link':{
  check(role==='coordinator'&&v.state==='review'&&!v.card)
  const url=link(field('card'),'trello.com'),key=new URL(url).pathname.match(/^\/c\/([\w-]+)/)?.[1];check(key,'Usa https://trello.com/c/…')
  if(live){const c=await trello('cards/'+key);check(c.idBoard===env.TRELLO_BOARD&&c.name.includes(v.code),'Comprueba tablero y código')}
- v.card=url;v.cardId=key;v.sync='Vínculo manual';await save('Enlace registrado');break}
+ delete v.syncError;v.card=url;v.cardId=key;v.sync='Vínculo manual';await save('Enlace registrado');break}
  case 'refresh':{
  check(live&&v.cardId&&v.state==='review')
  const c=await trello('cards/'+v.cardId);check(c.idBoard===env.TRELLO_BOARD)
@@ -85,12 +104,23 @@ export async function api(req:Request,env:any,user:any){
  f.checked=!f.checked;f.checker=name;f.at=stamp;await save(f.checked?'Pasaje cotejado':'Cotejo retirado');break}
  case 'return':case 'accept':case 'authorize':
  v.state=transition(v.state,a,ctx)
- if(a==='return')v.reason=field('reason')
+ if(a==='return'){
+ v.reason=field('reason')
+ if(b.finding){
+ const observed=v.findings.find((x:any)=>x.id===b.finding);check(observed)
+ observed.objection=v.reason
+ }
+ }
+ if(a==='accept'){
+ check(b.supported===true,'Confirma el fundamento de las conclusiones')
+ v.acceptedBy=name
+ }
+ if(a==='authorize')check(validDate(s.date)<=caracasDay(),'La fecha de corte aún no ha llegado.')
  if(a==='authorize'){v.authorized=stamp;v.by=name}else v.decided=stamp
  await save(a==='return'?'Devuelto · '+v.reason:a==='accept'?'Revisión aceptada':'Emisión autorizada');break
  case 'revise':
  check(role==='author'&&v.state==='returned')
- s.versions.push({...draft(),findings:v.findings.map(({checker,at,...f}:any)=>({...f,checked:false}))})
+ s.versions.push({...draft(),findings:v.findings.map(({checker,at,objection,...f}:any)=>({...f,checked:false}))})
  await save('Nueva versión abierta');break
  default:throw Error('Acción desconocida')
  }

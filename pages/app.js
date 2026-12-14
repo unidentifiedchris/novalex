@@ -87,7 +87,7 @@ document.onclick=async e=>{
  document.body.insertAdjacentHTML('beforeend',`<div class="report"><b>NovaStack · EST-${s.id.slice(0,8)} · v${n}</b><h1>${esc(s.title)}</h1><p>${esc(s.question)} · Corte ${esc(s.date)}</p><p>Método · ${esc(v.method)}<br>Limitaciones · ${esc(v.limits)}</p>${v.findings.map((f,j)=>`<article><h3>H-${j+1} · ${esc(f.claim)}</h3><blockquote>${esc(f.passage)}</blockquote>${esc(src(f).title)} · ${esc(src(f).edition)} · ${esc(f.locator)}<br>${anchor(src(f).url,src(f).url)}<br>Cotejado por ${esc(f.checker)} · ${date(f.at)}</article>`).join('')}<h2>Decisiones</h2>${s.versions.map((x,j)=>`<p>v${j+1} · ${esc(x.code)} · ${esc(x.reviewer)} · ${esc(x.reason||'Aceptada')} · ${date(x.decided)}</p>`).join('')}Autorizado por ${esc(v.by)} · ${date(v.authorized)}</div>`)
  window.print();$('.report')?.remove();return
  }
- if(['authorize','accept'].includes(a))return form(a,a==='accept'?'Aceptar versión':'Autorizar emisión','<p>La decisión quedará registrada para la versión '+n+'.</p>')
+ if(['authorize','accept'].includes(a))return form(a,a==='accept'?'Aceptar versión':'Autorizar emisión','<p>La decisión quedará registrada para la versión '+n+'.</p>'+(a==='accept'?'<label><input type="checkbox" required> Las citas respaldan las conclusiones.</label>':''),{supported:a==='accept'})
  await mutate(a)
 }
 load().catch(e=>root.textContent=e.message)

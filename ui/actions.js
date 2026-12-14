@@ -66,6 +66,7 @@ document.onclick = (e) => {
     $('nav').scrollIntoView({ block: 'nearest' })
     return
   }
+  if (a === 'compare') return compareVersions()
   if (a === 'copy') return copy(prompt())
   if (a === 'harvey')
     return window.open('https://app.harvey.ai', '_blank', 'noopener,noreferrer,popup,width=870,height=850')

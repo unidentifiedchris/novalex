@@ -16,10 +16,11 @@ function markdown(text) {
   return md.render(text)
 }
 function evidence(f) {
-  return [f, ...(f.citations || [])]
+  const citations = [f, ...(f.citations || [])]
+  return citations
     .map(
-      (c) =>
-        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}${validity(src(c))}`,
+      (c, i) =>
+        `<blockquote>${esc(c.passage)}</blockquote>${anchor(src(c).url, src(c).title)} · ${esc(src(c).edition)} · ${esc(c.locator)}${citations[i + 1]?.source === c.source ? '' : validity(src(c))}`,
     )
     .join('')
 }

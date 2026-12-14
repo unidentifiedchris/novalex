@@ -615,3 +615,17 @@ legend {
     gap: 14px;
   }
 }
+@media screen and (min-width: 1001px) {
+  dialog:has(.comparison) {
+    width: min(1050px, 92%);
+  }
+  .comparison {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+    margin-bottom: 24px;
+  }
+  .comparison section {
+    border-top: 1px solid var(--line);
+  }
+}

@@ -23,7 +23,7 @@ function changes() {
       ? ['Hallazgo ' + (i + 1) + ' modificado']
       : []
   })
-  return `<div class="correction"><b>Observación de la versión ${n - 1}</b> · ${esc(old.reason)}<small>${changed.join(' · ') || 'Sin cambios en los hallazgos'} · ${sec('tab:4', 'Comparar versiones')}</small></div>`
+  return `<div class="correction"><b>Observación de la versión ${n - 1}</b> · ${esc(old.reason)}<small>${changed.join(' · ') || 'Sin cambios en los hallazgos'} · ${sec('compare', 'Comparar versiones')}</small></div>`
 }
 function review(count) {
   const why =
@@ -56,9 +56,26 @@ function review(count) {
   return `<div class="workspace"><section><h2>Hallazgos (${v.findings.length})</h2>${changes()}
  ${v.findings.map((f, i) => finding(f, i, !why ? `<div class="row between">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>` : '')).join('') || '<p>El investigador debe registrar un hallazgo para iniciar la revisión.</p>'}
  ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
- ${v.due ? `<p>${esc(v.reviewer)} · ${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + esc(day(v.due)) + ' a las 17:00'}</p>` : ''}
+ ${v.due ? `<p>${esc(v.reviewer)}<br>${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + esc(day(v.due)) + ' a las 17:00'}</p>` : ''}
  <progress max="${v.findings.length || 1}" value="${count}"></progress>
- <small>${count} de ${v.findings.length} hallazgos cotejados</small>
- ${missing ? `<p class="warning">Vigencia sin documentar en ${missing} de ${v.findings.length} hallazgos.</p>` : ''}
+ <small>${count} de ${v.findings.length} ${v.findings.length === 1 ? 'hallazgo cotejado' : 'hallazgos cotejados'}</small>
+ ${missing ? `<p class="warning">Vigencia sin documentar · ${missing} ${missing === 1 ? 'hallazgo' : 'hallazgos'}</p>` : ''}
  ${actions}</aside></div>`
+}
+function compareVersions() {
+  const prior = s.versions[n - 2]
+  const column = (f, num) =>
+    `<section><h3>Versión ${num}</h3>${f ? `<strong>${esc(f.claim)}</strong>${evidence(f)}<details><summary>Consulta y respuesta</summary><pre>${esc(f.prompt)}</pre><div class="markdown">${markdown(f.response)}</div></details>` : 'Hallazgo nuevo en la versión siguiente.'}</section>`
+  modal.innerHTML = `<div class="row between"><h2 id="dialogTitle">Comparar versiones</h2>${sec('cancel', 'Cerrar')}</div>
+ <p>Corrección solicitada · ${esc(prior.reason)}</p>
+ ${v.findings
+   .map(
+     (f, i) =>
+       `<div class="eyebrow">Hallazgo ${i + 1}</div><div class="comparison">${column(
+         prior.findings.find((x) => x.id === f.id),
+         n - 1,
+       )}${column(f, n)}</div>`,
+   )
+   .join('')}`
+  modal.showModal()
 }

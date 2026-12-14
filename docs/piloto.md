@@ -8,14 +8,14 @@ Para generar una nueva edición, ejecuta `npm ci`, `npm run build` y `npm test`.
 
 ## Acceso compartido en Cloudflare Pages
 
-Antes de publicar la carpeta pages, prepara el enlace D1 `DB` con el esquema activo. Conserva la contraseña general en el secreto `PILOT_PASSWORD`. El usuario común es `nova`. Añade el secreto `PILOT_USERS` con una lista de cuentas. Cada persona necesita un identificador único, un nombre único, un perfil y una clave personal distinta de al menos doce caracteres. Sustituye todos los valores de muestra antes de usar el piloto.
+Antes de publicar la carpeta pages, prepara el enlace D1 `DB` con el esquema activo. Conserva la contraseña general en el secreto `PILOT_PASSWORD`. El usuario común es `nova`. Añade el secreto `PILOT_USERS` con una lista de cuentas. Cada persona necesita un identificador único, un nombre único, y un perfil. La contraseña común permite elegir cualquiera de los perfiles y autorizar informes como Responsable. Sustituye todos los valores de muestra antes de usar el piloto.
 
 ```json
 [
-  {"id":"inv","name":"Nombre investigador","role":"author","password":"<clave privada 1>"},
-  {"id":"coord","name":"Nombre coordinador","role":"coordinator","password":"<clave privada 2>"},
-  {"id":"rev","name":"Nombre revisor","role":"reviewer","password":"<clave privada 3>"},
-  {"id":"resp","name":"Nombre responsable","role":"approver","password":"<clave privada 4>"}
+  {"id":"inv","name":"Nombre investigador","role":"author"},
+  {"id":"coord","name":"Nombre coordinador","role":"coordinator"},
+  {"id":"rev","name":"Nombre revisor","role":"reviewer"},
+  {"id":"resp","name":"Nombre responsable","role":"approver"}
 ]
 ```
 

@@ -18,11 +18,9 @@ function pilotDirectory(env) {
         typeof u.id !== 'string' ||
         !/^[-a-z0-9_]+$/i.test(u.id) ||
         typeof u.name !== 'string' ||
-        !u.name.trim() ||
-        typeof u.password !== 'string' ||
-        u.password.length < 12,
+        !u.name.trim(),
     ) ||
-    ['name', 'id', 'password'].some((key) => new Set(users.map((u) => u[key])).size !== users.length) ||
+    ['name', 'id'].some((key) => new Set(users.map((u) => u[key])).size !== users.length) ||
     !users.some((u) => u.role === 'reviewer' && u.name === env.REVIEWER)
   )
     throw Error('Perfiles incompletos')

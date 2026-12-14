@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import pages from '../pages/_worker.js'
-const profile = { id: 'maria', role: 'reviewer', name: 'María', password: 'ejemplo-local-2026' }
+const profile = { id: 'maria', role: 'reviewer', name: 'María' }
 const env = {
   PILOT_PASSWORD: 'shared',
   PILOT_USERS: JSON.stringify([profile]),
@@ -24,9 +24,11 @@ test('El directorio no incluye claves y requiere acceso común', async () => {
   assert.equal((await request('profiles', { Authorization: '' })).status, 401)
   assert.equal((await request('api', {}, { ...env, PILOT_USERS: '' })).status, 503)
 })
-test('La clave personal identifica al usuario y el servidor decide el rol', async () => {
+test('Una sola clave permite elegir perfil y el servidor determina el rol', async () => {
   const headers = { 'X-User': 'maria', 'X-Role': 'approver' }
-  assert.equal((await request('api', headers)).status, 403)
-  const r = await request('api', { ...headers, 'X-Profile-Key': profile.password })
+  assert.equal((await request('api', { ...headers, Authorization: '' })).status, 401)
+  assert.equal((await request('api')).status, 403)
+  assert.equal((await request('api', { 'X-User': 'unknown' })).status, 403)
+  const r = await request('api', headers)
   assert.equal((await r.json()).user.role, 'reviewer')
 })

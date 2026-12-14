@@ -11,7 +11,6 @@ let data,
   timer,
   directory,
   profile,
-  key = '',
   screen = 'profiles'
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const roles = { author: 'Investigador', coordinator: 'Coordinador', reviewer: 'Revisor', approver: 'Responsable' }
@@ -58,7 +57,6 @@ async function call(body) {
       'Content-Type': 'application/json',
       'X-Role': role,
       'X-User': profile.id,
-      'X-Profile-Key': encodeURIComponent(key),
     },
     body: body && JSON.stringify(body),
   }

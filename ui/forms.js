@@ -6,7 +6,6 @@ function form(action, title, body, extra = {}) {
   modal.querySelector('form').onsubmit = (e) => {
     e.preventDefault()
     const fields = Object.fromEntries(new FormData(e.target))
-    if (action === 'login') return run(() => enter(fields.password))
     if (action === 'finding') {
       fields.citations = [...modal.querySelectorAll('fieldset')]
         .slice(1)

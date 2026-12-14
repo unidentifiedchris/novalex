@@ -41,11 +41,7 @@ export default {
           { headers: { 'Cache-Control': 'no-store' } },
         )
       const user = users.find((u) => u.id === request.headers.get('X-User'))
-      if (
-        !user ||
-        !(await matchesSecret(request.headers.get('X-Profile-Key') || '', encodeURIComponent(user.password)))
-      )
-        return Response.json({ error: 'Clave personal incorrecta.' }, { status: 403 })
+      if (!user) return Response.json({ error: 'Selecciona un perfil válido.' }, { status: 403 })
       return api(request, env, { college: 'Colegio piloto', name: user.name, role: user.role, local: false })
     }
     if (url.pathname === '/' || url.pathname === '/index.html')

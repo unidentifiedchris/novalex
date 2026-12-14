@@ -386,11 +386,9 @@ function pilotDirectory(env) {
         typeof u.id !== 'string' ||
         !/^[-a-z0-9_]+$/i.test(u.id) ||
         typeof u.name !== 'string' ||
-        !u.name.trim() ||
-        typeof u.password !== 'string' ||
-        u.password.length < 12,
+        !u.name.trim(),
     ) ||
-    ['name', 'id', 'password'].some((key) => new Set(users.map((u) => u[key])).size !== users.length) ||
+    ['name', 'id'].some((key) => new Set(users.map((u) => u[key])).size !== users.length) ||
     !users.some((u) => u.role === 'reviewer' && u.name === env.REVIEWER)
   )
     throw Error('Perfiles incompletos')
@@ -442,11 +440,7 @@ export default {
           { headers: { 'Cache-Control': 'no-store' } },
         )
       const user = users.find((u) => u.id === request.headers.get('X-User'))
-      if (
-        !user ||
-        !(await matchesSecret(request.headers.get('X-Profile-Key') || '', encodeURIComponent(user.password)))
-      )
-        return Response.json({ error: 'Clave personal incorrecta.' }, { status: 403 })
+      if (!user) return Response.json({ error: 'Selecciona un perfil válido.' }, { status: 403 })
       return api(request, env, { college: 'Colegio piloto', name: user.name, role: user.role, local: false })
     }
     if (url.pathname === '/' || url.pathname === '/index.html')

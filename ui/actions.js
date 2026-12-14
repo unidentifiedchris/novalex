@@ -45,15 +45,11 @@ document.onclick = (e) => {
     return
   }
   if (a === 'user') {
-    key = ''
     profile = directory.profiles[i]
     role = profile.role
-    if (directory.mode === 'shared')
-      return form('login', profile.name, field('password', 'Clave personal', '', 'password'))
-    return run(() => enter())
+    return run(enter)
   }
   if (a === 'switch') {
-    key = ''
     data = s = v = profile = role = undefined
     screen = 'profiles'
     modal.replaceChildren()
@@ -62,7 +58,7 @@ document.onclick = (e) => {
     return
   }
   if (a === 'home') return navigate()
-  if (a === 'reload') return run(() => enter(key))
+  if (a === 'reload') return run(enter)
   if (a === 'open') return navigate(i)
   if (a === 'tab') {
     tab = +i

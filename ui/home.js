@@ -1,6 +1,6 @@
 function profiles() {
   const notes = {
-    shared: 'Elige tu nombre e introduce tu clave personal. El equipo comparte los estudios del colegio.',
+    shared: 'Elige un perfil para entrar. El equipo comparte los estudios del colegio.',
     local:
       'Simulación en este equipo. Los estudios se guardan en el servidor local. Usa solo datos públicos de prueba.',
     offline:
@@ -48,8 +48,7 @@ async function load() {
         })
   render()
 }
-async function enter(password = '') {
-  key = password
+async function enter() {
   data = await call()
   role = data.user.role
   modal.close()

@@ -36,7 +36,6 @@ let data,
   timer,
   directory,
   profile,
-  key = '',
   screen = 'profiles'
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const roles = { author: 'Investigador', coordinator: 'Coordinador', reviewer: 'Revisor', approver: 'Responsable' }
@@ -83,7 +82,6 @@ async function call(body) {
       'Content-Type': 'application/json',
       'X-Role': role,
       'X-User': profile.id,
-      'X-Profile-Key': encodeURIComponent(key),
     },
     body: body && JSON.stringify(body),
   }
@@ -97,7 +95,7 @@ async function call(body) {
 
 function profiles() {
   const notes = {
-    shared: 'Elige tu nombre e introduce tu clave personal. El equipo comparte los estudios del colegio.',
+    shared: 'Elige un perfil para entrar. El equipo comparte los estudios del colegio.',
     local:
       'Simulación en este equipo. Los estudios se guardan en el servidor local. Usa solo datos públicos de prueba.',
     offline:
@@ -145,8 +143,7 @@ async function load() {
         })
   render()
 }
-async function enter(password = '') {
-  key = password
+async function enter() {
   data = await call()
   role = data.user.role
   modal.close()
@@ -284,7 +281,6 @@ function form(action, title, body, extra = {}) {
   modal.querySelector('form').onsubmit = (e) => {
     e.preventDefault()
     const fields = Object.fromEntries(new FormData(e.target))
-    if (action === 'login') return run(() => enter(fields.password))
     if (action === 'finding') {
       fields.citations = [...modal.querySelectorAll('fieldset')]
         .slice(1)
@@ -430,15 +426,11 @@ document.onclick = (e) => {
     return
   }
   if (a === 'user') {
-    key = ''
     profile = directory.profiles[i]
     role = profile.role
-    if (directory.mode === 'shared')
-      return form('login', profile.name, field('password', 'Clave personal', '', 'password'))
-    return run(() => enter())
+    return run(enter)
   }
   if (a === 'switch') {
-    key = ''
     data = s = v = profile = role = undefined
     screen = 'profiles'
     modal.replaceChildren()
@@ -447,7 +439,7 @@ document.onclick = (e) => {
     return
   }
   if (a === 'home') return navigate()
-  if (a === 'reload') return run(() => enter(key))
+  if (a === 'reload') return run(enter)
   if (a === 'open') return navigate(i)
   if (a === 'tab') {
     tab = +i

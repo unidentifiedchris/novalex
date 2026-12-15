@@ -1,24 +1,30 @@
 function reviewCard(study     , version     , origin        ) {
   const count = version.findings.length
   const number = study.versions.length
+  const reference = study.id.slice(0, 8).toUpperCase()
+  const action = {
+    returned: 'Correcciones solicitadas',
+    accepted: 'Revisión aceptada',
+    authorized: 'Informe autorizado',
+  }[String(version.state)] || 'Revisar citas y conclusiones'
   return {
-    name: `[${version.code}] Revisión jurídica · Versión ${number} | NovaLex`,
+    name: `${action} · OBS-${reference} · V${number}`,
     desc: [
-      '## Revisión de estudio jurídico',
-      `**Referencia** · ${version.code}  `,
-      'El responsable y el plazo vigentes figuran en la tarjeta.',
-      `**Alcance** · ${count} ${count === 1 ? 'hallazgo' : 'hallazgos'}`,
-      '',
-      '### Tareas del revisor',
-      '1. Abrir cada original y cotejar las citas.',
-      '2. Evaluar si las fuentes respaldan cada conclusión.',
-      '3. Aceptar el estudio o solicitar correcciones en NovaLex.',
-      '',
       origin
         ? `[Abrir el estudio en NovaLex](${origin}/#${study.id})`
-        : `Abrir EST-${study.id.slice(0, 8)} en el navegador donde se guardó el estudio.`,
+        : `Abrir EST-${reference} en el navegador donde se guardó el estudio.`,
       '',
-      '> Trello organiza el seguimiento. La decisión se registra en NovaLex.',
+      `**Versión ${number}** · ${count} ${count === 1 ? 'hallazgo' : 'hallazgos'}`,
+      '',
+      '### Revisión jurídica',
+      '1. Cotejar las citas con las fuentes originales.',
+      '2. Verificar el respaldo de cada conclusión.',
+      '3. Registrar la aceptación o pedir correcciones en NovaLex.',
+      '',
+      '---',
+      'Mover la tarjeta a Done solo cierra la tarea en Trello.',
+      '',
+      `Referencia · [${version.code}]`,
     ].join('\n'),
   }
 }

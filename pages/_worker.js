@@ -139,10 +139,9 @@ function requireEvidence(ctx         ) {
 
 
 
-const stageNames      = {
-  returned: 'Correcciones solicitadas',
-  accepted: 'Revisión aceptada',
-  authorized: 'Informe autorizado',
+function matchesReference(card     , code        ) {
+  const marker = '[' + code + ']'
+  return card.name?.includes(marker) || card.desc?.split('\n').includes('Referencia · ' + marker)
 }
  function cardDeadline(day        ) {
   return new Date(day + 'T17:00:00-04:00').toISOString()
@@ -152,7 +151,7 @@ const stageNames      = {
     card.idBoard !== env.TRELLO_BOARD ||
     !card.id ||
     !card.shortUrl?.startsWith('https://trello.com/c/') ||
-    (v.cardId ? card.id !== v.cardId : !card.name?.includes('[' + v.code + ']'))
+    (v.cardId ? card.id !== v.cardId : !matchesReference(card, v.code))
   )
     throw Error('La tarjeta no corresponde al encargo.')
 }
@@ -205,21 +204,21 @@ const stageNames      = {
   if (board.prefs?.permissionLevel !== 'private') throw Error('El tablero debe ser privado.')
   if (!member || !board.members.some((m     ) => m.id === member))
     throw Error('El revisor no pertenece al tablero.')
-  const closed = !!stageNames[v.state]
+  const closed = ['returned', 'accepted', 'authorized'].includes(v.state)
   const column = closed ? 'Done' : v.outbound.kind === 'started' ? 'Doing' : null
   const list = board.lists.find((x     ) => (column ? x.name === column : x.id === env.TRELLO_LIST))
   if (!list) throw Error('Revisa las listas del tablero.')
   const template = reviewCard(s, v, origin)
-  const name = closed ? '[' + v.code + '] ' + stageNames[v.state] + ' · NovaLex' : template.name
+  const name = template.name
   const due = v.dueAt || cardDeadline(v.due)
   let existing
   if (!v.cardId) {
     const cards = await client(
       'boards/' +
         env.TRELLO_BOARD +
-        '/cards/all?fields=idBoard,name,shortUrl,closed,idList,idMembers,due,dueComplete',
+        '/cards/all?fields=idBoard,name,desc,shortUrl,closed,idList,idMembers,due,dueComplete',
     )
-    const matches = cards.filter((x     ) => x.name.includes('[' + v.code + ']'))
+    const matches = cards.filter((x     ) => matchesReference(x, v.code))
     if (matches.length > 1) throw Error('Hay varias tarjetas con este código. Revisa el tablero.')
     existing = matches[0]
   } else existing = await client('cards/' + v.cardId)
@@ -345,24 +344,30 @@ const stageNames      = {
  function reviewCard(study     , version     , origin        ) {
   const count = version.findings.length
   const number = study.versions.length
+  const reference = study.id.slice(0, 8).toUpperCase()
+  const action = {
+    returned: 'Correcciones solicitadas',
+    accepted: 'Revisión aceptada',
+    authorized: 'Informe autorizado',
+  }[String(version.state)] || 'Revisar citas y conclusiones'
   return {
-    name: `[${version.code}] Revisión jurídica · Versión ${number} | NovaLex`,
+    name: `${action} · OBS-${reference} · V${number}`,
     desc: [
-      '## Revisión de estudio jurídico',
-      `**Referencia** · ${version.code}  `,
-      'El responsable y el plazo vigentes figuran en la tarjeta.',
-      `**Alcance** · ${count} ${count === 1 ? 'hallazgo' : 'hallazgos'}`,
-      '',
-      '### Tareas del revisor',
-      '1. Abrir cada original y cotejar las citas.',
-      '2. Evaluar si las fuentes respaldan cada conclusión.',
-      '3. Aceptar el estudio o solicitar correcciones en NovaLex.',
-      '',
       origin
         ? `[Abrir el estudio en NovaLex](${origin}/#${study.id})`
-        : `Abrir EST-${study.id.slice(0, 8)} en el navegador donde se guardó el estudio.`,
+        : `Abrir EST-${reference} en el navegador donde se guardó el estudio.`,
       '',
-      '> Trello organiza el seguimiento. La decisión se registra en NovaLex.',
+      `**Versión ${number}** · ${count} ${count === 1 ? 'hallazgo' : 'hallazgos'}`,
+      '',
+      '### Revisión jurídica',
+      '1. Cotejar las citas con las fuentes originales.',
+      '2. Verificar el respaldo de cada conclusión.',
+      '3. Registrar la aceptación o pedir correcciones en NovaLex.',
+      '',
+      '---',
+      'Mover la tarjeta a Done solo cierra la tarea en Trello.',
+      '',
+      `Referencia · [${version.code}]`,
     ].join('\n'),
   }
 }

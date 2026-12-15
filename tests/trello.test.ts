@@ -56,7 +56,9 @@ test('PT-01 y PT-03 · recuperar envío, reasignar por tarjeta y completar sin d
     if (opts.method === 'POST') {
       assert.equal(url.pathname, '/1/cards')
       assert.match(patch.desc, /Abrir el estudio en NovaLex/)
-      assert.match(patch.name, /OBS-/)
+      assert.match(patch.name, /^Revisar citas y conclusiones · OBS-[A-F0-9]{8} · V1$/)
+      assert.ok(patch.desc.includes('[OBS-' + s.id + '-1]'))
+      assert.doesNotMatch(patch.name + patch.desc, /Caso|Eva|example.org\/[^#]/)
       writes++
       card = { ...patch, id: cardId, shortUrl: 'https://trello.com/c/test', idBoard: 'board' }
       throw Error('timeout')

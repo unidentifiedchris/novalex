@@ -2,10 +2,9 @@ import { boardClient } from './board.ts'
 import { reviewCard } from './trello.ts'
 import { assignReview, reviewerMap } from './assignments.ts'
 
-const stageNames: any = {
-  returned: 'Correcciones solicitadas',
-  accepted: 'Revisión aceptada',
-  authorized: 'Informe autorizado',
+function matchesReference(card: any, code: string) {
+  const marker = '[' + code + ']'
+  return card.name?.includes(marker) || card.desc?.split('\n').includes('Referencia · ' + marker)
 }
 export function cardDeadline(day: string) {
   return new Date(day + 'T17:00:00-04:00').toISOString()
@@ -15,7 +14,7 @@ export function validateCard(card: any, env: any, v: any) {
     card.idBoard !== env.TRELLO_BOARD ||
     !card.id ||
     !card.shortUrl?.startsWith('https://trello.com/c/') ||
-    (v.cardId ? card.id !== v.cardId : !card.name?.includes('[' + v.code + ']'))
+    (v.cardId ? card.id !== v.cardId : !matchesReference(card, v.code))
   )
     throw Error('La tarjeta no corresponde al encargo.')
 }
@@ -68,21 +67,21 @@ export async function pushCard(env: any, s: any, team: any[], origin: string) {
   if (board.prefs?.permissionLevel !== 'private') throw Error('El tablero debe ser privado.')
   if (!member || !board.members.some((m: any) => m.id === member))
     throw Error('El revisor no pertenece al tablero.')
-  const closed = !!stageNames[v.state]
+  const closed = ['returned', 'accepted', 'authorized'].includes(v.state)
   const column = closed ? 'Done' : v.outbound.kind === 'started' ? 'Doing' : null
   const list = board.lists.find((x: any) => (column ? x.name === column : x.id === env.TRELLO_LIST))
   if (!list) throw Error('Revisa las listas del tablero.')
   const template = reviewCard(s, v, origin)
-  const name = closed ? '[' + v.code + '] ' + stageNames[v.state] + ' · NovaLex' : template.name
+  const name = template.name
   const due = v.dueAt || cardDeadline(v.due)
   let existing
   if (!v.cardId) {
     const cards = await client(
       'boards/' +
         env.TRELLO_BOARD +
-        '/cards/all?fields=idBoard,name,shortUrl,closed,idList,idMembers,due,dueComplete',
+        '/cards/all?fields=idBoard,name,desc,shortUrl,closed,idList,idMembers,due,dueComplete',
     )
-    const matches = cards.filter((x: any) => x.name.includes('[' + v.code + ']'))
+    const matches = cards.filter((x: any) => matchesReference(x, v.code))
     if (matches.length > 1) throw Error('Hay varias tarjetas con este código. Revisa el tablero.')
     existing = matches[0]
   } else existing = await client('cards/' + v.cardId)

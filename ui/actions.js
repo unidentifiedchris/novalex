@@ -69,11 +69,8 @@ document.onclick = (e) => {
       `<p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre>`,
     )
   if (a === 'user') {
-    compact = false
-    taskFilter = 'open'
-    profile = directory.profiles[i]
-    role = profile.role
-    return run(enter)
+    if (!data) compact = false
+    return run(() => enter(directory.profiles[i]))
   }
   if (a === 'switch') {
     data = s = v = profile = role = undefined

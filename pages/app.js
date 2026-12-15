@@ -86,13 +86,13 @@ function permission(who, state) {
 }
 const brand =
   '<div class="brand"><strong>NovaLex</strong><span>Sistema Legal Tech de Investigación Jurídica</span></div>'
-async function call(body) {
+async function call(body, selected = profile) {
   const options = {
     method: body ? 'POST' : 'GET',
     headers: {
       'Content-Type': 'application/json',
-      'X-Role': role,
-      'X-User': profile.id,
+      'X-Role': selected.role,
+      'X-User': selected.id,
     },
     body: body && JSON.stringify(body),
   }
@@ -173,20 +173,35 @@ function taskList() {
 
 function profiles() {
   const notes = {
-    shared: 'Elige tu perfil de prueba. Los revisores se vinculan a miembros del tablero privado.',
+    shared: '',
     local: 'Simulación en este equipo. Usa únicamente datos públicos de prueba.',
     offline: 'Simulación en este navegador. Solo se guardan datos en este dispositivo.',
     access: 'Tu cuenta determina las funciones disponibles.',
   }
-  return `<section class="intro"><h1>¿Qué función vas a desempeñar?</h1><p>${notes[directory.mode]}</p></section>
- <div class="profiles ${directory.profiles.length > 4 ? 'team' : ''}">${directory.profiles.map(({ name, role }, i) => `<button class="person" data-k="user:${i}"><strong>${roles[role]}</strong>${name !== roles[role] ? `<span class="profileName">${esc(name)}</span>` : ''}<span>${duties[role]}</span><b>Entrar como ${roles[role].toLowerCase()} →</b></button>`).join('')}</div>`
+  const note = notes[directory.mode]
+  const cards = Object.keys(roles).map((role) => {
+    const index = directory.profiles.findIndex((user) => user.role === role)
+    if (index < 0) return ''
+    return `<button class="person" data-k="user:${index}"><strong>${roles[role]}</strong><span>${duties[role]}</span><b>Entrar →</b></button>`
+  })
+  return `<section class="intro"><h1>¿Qué función vas a desempeñar?</h1>${note ? `<p>${note}</p>` : ''}</section>
+ <div class="profiles">${cards.join('')}</div>`
+}
+function inboxes() {
+  const users = directory.profiles.filter((user) => user.role === role)
+  if (users.length < 2) return ''
+  const options = users.map((user, index) => {
+    const pending = myTasks(data.studies, user).filter((task) => !task.done).length
+    return `<button data-k="user:${directory.profiles.indexOf(user)}" aria-pressed="${profile === user}" class="${profile === user ? '' : 'secondary'}">Bandeja ${index + 1} (${pending})</button>`
+  })
+  return `<div class="row inboxes" role="group" aria-label="Bandejas y tareas por atender">${options.join('')}</div>`
 }
 function studyRow(x) {
   const current = x.versions.at(-1)
   return `<button class="studyRow" data-k="open:${x.id}"><span><strong>${esc(x.title)}</strong><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))} · Versión ${x.versions.length}</small></span>${current.state === 'review' && current.due ? `<span>Vence el ${esc(day(current.due))}</span>` : ''}${tag(current.ready && current.state === 'draft' ? 'En coordinación' : states[current.state])}<b>→</b></button>`
 }
 function menu() {
-  return `<div class="row between"><h1>Mis tareas</h1>${sec('reload', 'Actualizar')}</div>${taskList()}`
+  return `<div class="row between"><h1>Mis tareas</h1>${sec('reload', 'Actualizar')}</div>${inboxes()}${taskList()}`
 }
 function studiesView() {
   return `<section id="studies"><div class="row between"><h1>Estudios del colegio</h1>${sec('reload', 'Actualizar')}</div>
@@ -221,8 +236,8 @@ function navigation() {
  ${sideLink('studies', 'Estudios del colegio', 'studies', screen === 'studies')}
  ${role === 'coordinator' && data.live ? sideLink('board', 'Tablero de Trello', 'board') : ''}
  <section class="recents">${recent.length ? '<h2>Recientes</h2>' : ''}${recent.map((x) => sideLink('recent:' + x.id, x.title, 'recent', s?.id === x.id)).join('')}</section>
- <div class="sideBottom"><span class="saved" role="status"></span><strong>${esc(data.user.name)}</strong>${data.user.name !== roles[role] ? `<small>${roles[role]}</small>` : ''}
- ${sideLink('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario', 'swap')}</div></div>`
+ <div class="sideBottom"><span class="saved" role="status"></span><strong>${roles[role]}</strong>
+ ${sideLink('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar rol', 'swap')}</div></div>`
 }
 function searchStudies() {
   modal.innerHTML = `<div class="row between"><h2 id="dialogTitle">Buscar estudios</h2>${sec('cancel', 'Cerrar')}</div><input type="search" autofocus placeholder="Título, pregunta o código" aria-label="Título, pregunta o código"><div class="matches"></div>`
@@ -308,8 +323,10 @@ async function load() {
         })
   render()
 }
-async function enter() {
-  data = await call()
+async function enter(selected = profile) {
+  data = await call(undefined, selected)
+  if (selected !== profile) taskFilter = 'open'
+  profile = selected
   role = data.user.role
   modal.close()
   modal.replaceChildren()
@@ -762,11 +779,8 @@ document.onclick = (e) => {
       `<p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre>`,
     )
   if (a === 'user') {
-    compact = false
-    taskFilter = 'open'
-    profile = directory.profiles[i]
-    role = profile.role
-    return run(enter)
+    if (!data) compact = false
+    return run(() => enter(directory.profiles[i]))
   }
   if (a === 'switch') {
     data = s = v = profile = role = undefined

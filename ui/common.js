@@ -61,13 +61,13 @@ function permission(who, state) {
 }
 const brand =
   '<div class="brand"><strong>NovaLex</strong><span>Sistema Legal Tech de Investigación Jurídica</span></div>'
-async function call(body) {
+async function call(body, selected = profile) {
   const options = {
     method: body ? 'POST' : 'GET',
     headers: {
       'Content-Type': 'application/json',
-      'X-Role': role,
-      'X-User': profile.id,
+      'X-Role': selected.role,
+      'X-User': selected.id,
     },
     body: body && JSON.stringify(body),
   }

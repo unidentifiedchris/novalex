@@ -477,13 +477,6 @@ legend {
   .person b {
     font-size: 14px;
   }
-  .profileName {
-    color: var(--pine);
-    font-weight: 600;
-  }
-  .person:hover .profileName {
-    color: white;
-  }
   .intro {
     padding: 6vh 0 24px;
   }
@@ -633,23 +626,8 @@ nav button[data-k='filter:late'].active {
   border-bottom-color: #a45622;
   color: #944818;
 }
-@media screen and (min-width: 1001px) {
-  .profiles.team {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .team .person {
-    gap: 7px;
-    padding: 18px 22px;
-  }
-  .team .person b {
-    padding-top: 7px;
-  }
-  .team .profileName {
-    font-size: 18px;
-  }
-  .team .person strong {
-    font-size: 25px;
-  }
+.inboxes {
+  margin-top: 20px;
 }
 .blocked .control small {
   display: none;

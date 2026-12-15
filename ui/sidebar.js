@@ -26,8 +26,8 @@ function navigation() {
  ${sideLink('studies', 'Estudios del colegio', 'studies', screen === 'studies')}
  ${role === 'coordinator' && data.live ? sideLink('board', 'Tablero de Trello', 'board') : ''}
  <section class="recents">${recent.length ? '<h2>Recientes</h2>' : ''}${recent.map((x) => sideLink('recent:' + x.id, x.title, 'recent', s?.id === x.id)).join('')}</section>
- <div class="sideBottom"><span class="saved" role="status"></span><strong>${esc(data.user.name)}</strong>${data.user.name !== roles[role] ? `<small>${roles[role]}</small>` : ''}
- ${sideLink('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario', 'swap')}</div></div>`
+ <div class="sideBottom"><span class="saved" role="status"></span><strong>${roles[role]}</strong>
+ ${sideLink('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar rol', 'swap')}</div></div>`
 }
 function searchStudies() {
   modal.innerHTML = `<div class="row between"><h2 id="dialogTitle">Buscar estudios</h2>${sec('cancel', 'Cerrar')}</div><input type="search" autofocus placeholder="Título, pregunta o código" aria-label="Título, pregunta o código"><div class="matches"></div>`

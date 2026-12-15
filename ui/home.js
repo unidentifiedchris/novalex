@@ -35,8 +35,10 @@ async function load() {
         })
   render()
 }
-async function enter() {
-  data = await call()
+async function enter(selected = profile) {
+  data = await call(undefined, selected)
+  if (selected !== profile) taskFilter = 'open'
+  profile = selected
   role = data.user.role
   modal.close()
   modal.replaceChildren()

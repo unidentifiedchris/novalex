@@ -29,7 +29,7 @@ function reportView() {
    v.findings
      .map(
        (f, i) => `<article><h3>${i + 1}. ${esc(f.claim)}</h3>
- <details><summary>Ver fundamento y citas (${1 + (f.citations?.length || 0)})</summary>${evidence(f)}<p>${f.checked ? 'Cotejado por ' + esc(f.checker) + ' · ' + date(f.at) : 'Pendiente de cotejo'}</p></details></article>`,
+ ${sec('evidence:' + i, 'Ver fundamento y citas (' + (1 + (f.citations?.length || 0)) + ')')}</article>`,
      )
      .join('') || '<p>No hay conclusiones registradas.</p>'
  }
@@ -41,7 +41,9 @@ function reportView() {
 }
 function historyView() {
   return ` <h2>Historial de entregas</h2>${s.versions[0].sent ? `<p>Preparación inicial · ${elapsed(s.log[0].at, s.versions[0].sent)}</p>` : ''}
- ${s.versions.map((x, i) => `<details><summary>Versión ${i + 1} · ${states[x.state]}</summary>${x.decided ? `<p>Tiempo de revisión · ${elapsed(x.sent, x.decided)}</p>` : ''}<p>${esc(x.reason || x.method)}</p><p>${x.coordinator ? `Solicitud de ${esc(x.coordinator)} · ` : ''}${esc(x.acceptedBy || x.reviewer)} ${x.decided ? date(x.decided) : ''}</p>${x.by ? `<p>Autorizado por ${esc(x.by)} · ${date(x.authorized)}</p>` : ''}${x.card ? anchor(x.card, x.code) : ''}${x.findings.map((f, j) => finding(f, j)).join('')}</details>`).join('')}
+ <p>Estudio EST-${s.id.slice(0, 8)} · Corte al ${esc(day(s.date))}</p>
+ ${s.versions.map((x, i) => `<article class="row between"><b>Versión ${i + 1} · ${states[x.state]}</b><div class="row">${x.card ? anchor(x.card, 'Abrir tarjeta de Trello') : ''}${sec('version:' + i, 'Ver versión ' + (i + 1))}</div></article>`).join('')}
+ <h3>Actividad</h3>
  ${[...s.log]
    .reverse()
    .map(

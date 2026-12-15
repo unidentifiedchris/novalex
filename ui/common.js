@@ -20,9 +20,6 @@ const duties = {
   reviewer: 'Coteja las citas y evalúa las conclusiones.',
   approver: 'Revisa el informe y autoriza su emisión.',
 }
-function restricted(label, controls) {
-  return `<details class="restricted"><summary>${esc(label)}</summary><div class="row">${controls}</div></details>`
-}
 const states = {
   draft: 'En preparación',
   review: 'En revisión',

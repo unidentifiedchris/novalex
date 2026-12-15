@@ -45,9 +45,6 @@ const duties = {
   reviewer: 'Coteja las citas y evalúa las conclusiones.',
   approver: 'Revisa el informe y autoriza su emisión.',
 }
-function restricted(label, controls) {
-  return `<details class="restricted"><summary>${esc(label)}</summary><div class="row">${controls}</div></details>`
-}
 const states = {
   draft: 'En preparación',
   review: 'En revisión',
@@ -184,20 +181,63 @@ function studyRow(x) {
   return `<button class="studyRow" data-k="open:${x.id}"><span><strong>${esc(x.title)}</strong><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))} · Versión ${x.versions.length}</small></span>${current.state === 'review' && current.due ? `<span>Vence el ${esc(day(current.due))}</span>` : ''}${tag(current.ready && current.state === 'draft' ? 'En coordinación' : states[current.state])}<b>→</b></button>`
 }
 function menu() {
-  const create =
-    btn('create', '＋ Nuevo estudio', '', permission('author')) +
-    sec('example', 'Abrir ejemplo', permission('author'))
-  return `<div class="row between"><h1>Mis tareas</h1><div class="row">${role === 'author' ? create : ''}${sec('reload', 'Actualizar')}</div></div>
+  const why = permission('author')
+  const actions = btn('create', '＋ Nuevo estudio', '', why) + sec('example', 'Abrir ejemplo', why)
+  return `<div class="row between"><h1>Mis tareas</h1>
+ <div class="creation"><div class="row">${actions}</div>${why ? `<small>${esc(why)}</small>` : ''}</div></div>
  ${taskList()}
- <details class="allStudies"><summary>Estudios del colegio (${data.studies.length})</summary>${data.studies.map(studyRow).join('')}</details>
- ${role === 'coordinator' && data.live ? sec('board', 'Consultar tablero de Trello') : ''}
- ${role !== 'author' ? restricted('Creación de estudios · Investigador', create) : ''}`
+ <section id="studies"><div class="row between"><h2>Estudios del colegio (${data.studies.length})</h2><div class="row">${role === 'coordinator' && data.live ? sec('board', 'Consultar tablero de Trello') : ''}${sec('reload', 'Actualizar')}</div></div>
+ ${data.studies.map(studyRow).join('')}</section>`
+}
+
+function navigation() {
+  if (!data) return `<header><div class="wrap">${brand}</div></header>`
+  return `<div class="wrap mast">
+ <button type="button" aria-label="Abrir menú" aria-haspopup="dialog" data-k="menu" class="hamburger"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+ <span class="wordmark">NovaLex</span><span class="saved" role="status"></span><span class="identity">${esc(data.user.name)}${data.user.name !== roles[role] ? ' · ' + roles[role] : ''}</span></div>`
+}
+function openMenu() {
+  modal.innerHTML = `<section class="drawer"><div class="row between"><h2 id="dialogTitle">NovaLex</h2>${sec('cancel', 'Cerrar')}</div>
+ <p>Sistema Legal Tech de Investigación Jurídica</p>
+ ${sec('home', 'Mis tareas')}${sec('studies', 'Estudios del colegio')}
+ ${sec('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario')}</section>`
+  modal.showModal()
+}
+function readPanel(title, body) {
+  const reader = document.createElement('dialog')
+  reader.setAttribute('aria-label', title)
+  reader.innerHTML = `<div class="row between"><h2>${esc(title)}</h2><button type="button" class="secondary">Cerrar</button></div>${body}`
+  document.body.append(reader)
+  reader.querySelector('button').onclick = () => reader.close()
+  reader.onclose = () => reader.remove()
+  reader.showModal()
+}
+function showAnswer(f) {
+  readPanel(
+    'Consulta y respuesta de Harvey',
+    `<pre>${esc(f.prompt)}</pre><div class="markdown">${markdown(f.response)}</div>`,
+  )
+}
+function showEvidence(f) {
+  readPanel(
+    'Fundamento y citas',
+    `<h3>${esc(f.claim)}</h3>${evidence(f)}<p>${f.checked ? 'Cotejado por ' + esc(f.checker) + ' · ' + date(f.at) : 'Pendiente de cotejo'}</p>`,
+  )
+}
+function showVersion(i) {
+  const x = s.versions[i]
+  modal.innerHTML = `<div class="row between"><h2 id="dialogTitle">Versión ${+i + 1}</h2>${sec('cancel', 'Cerrar')}</div>
+ ${x.decided ? `<p>Tiempo de revisión · ${elapsed(x.sent, x.decided)}</p>` : ''}
+ <p>${esc(x.reason || x.method)}</p><p>${x.coordinator ? 'Solicitud de ' + esc(x.coordinator) + ' · ' : ''}${esc(x.acceptedBy || x.reviewer)} ${x.decided ? date(x.decided) : ''}</p>
+ ${x.by ? `<p>Autorizado por ${esc(x.by)} · ${date(x.authorized)}</p>` : ''}
+ ${x.findings.map((f, j) => finding(f, j, '', i)).join('')}`
+  modal.showModal()
 }
 
 function render() {
   v = s?.versions.at(-1)
   n = s?.versions.length
-  root.innerHTML = `<header><div class="wrap">${brand}${data ? `<div class="row">${sec('home', 'Mis tareas')}<span>${esc(data.user.name)}${data.user.name !== roles[role] ? ' · ' + roles[role] : ''}</span>${sec('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario')}</div>` : ''}</div></header>
+  root.innerHTML = `${navigation()}
  <main class="wrap">${screen === 'profiles' ? profiles() : screen === 'home' ? menu() : screen === 'missing' ? '<h1>Estudio no disponible</h1><p>Verifica el enlace o vuelve al menú principal.</p>' : study()}</main>`
 }
 function route() {
@@ -239,23 +279,19 @@ async function enter() {
 }
 
 async function updateTasks() {
-  if (!data || busy || modal.open || document.hidden || !data.live) return
+  if (!data || busy || document.querySelector('dialog[open]') || document.hidden || !data.live) return
   const previous = data.studies
   try {
     const fresh = await call()
-    if (data?.studies !== previous || busy || modal.open) return
+    if (data?.studies !== previous || busy || document.querySelector('dialog[open]')) return
     const changed =
       fresh.studies.length !== data.studies.length ||
       fresh.studies.some((x) => !data.studies.some((y) => x.id === y.id && x.rev === y.rev))
     if (!changed && screen !== 'home') return
-    const expanded = [...root.querySelectorAll('details')].map((d) => d.open)
     const focus = document.activeElement?.dataset.k
     data = fresh
     if (s) s = data.studies.find((x) => x.id === s.id)
     render()
-    root.querySelectorAll('details').forEach((d, i) => {
-      if (expanded[i]) d.open = true
-    })
     if (focus) root.querySelector('[data-k="' + focus + '"]')?.focus({ preventScroll: true })
   } catch {
     notify('No se pudo actualizar la bandeja. Pulsa Actualizar.')
@@ -267,8 +303,8 @@ function study() {
   const count = v.findings.filter((f) => f.checked).length
   const previous = s.versions[n - 2]
   const correction = v.reason || (v.state === 'draft' && previous?.reason)
-  return `<div class="row between"><span class="eyebrow">EST-${s.id.slice(0, 8)} · Versión ${n} · Corte al ${esc(day(s.date))}</span>${tag(v.ready && v.state === 'draft' ? 'En coordinación' : states[v.state])}</div>
- <h1 class="studyTitle">${esc(s.title)}</h1><p class="question">${esc(s.question)}</p>
+  return `<div class="row between titleRow"><h1 class="studyTitle">${esc(s.title)}</h1>${tag(v.ready && v.state === 'draft' ? 'En coordinación' : states[v.state])}</div>
+ <p class="question">${esc(s.question)}</p>
  ${correction ? `<div class="box"><b>Corrección solicitada</b> · ${esc(correction)}${v.state === 'returned' ? btn('revise', 'Crear versión ' + (n + 1) + ' para corregir', '', permission('author')) : ''}</div>` : ''}
  <nav>${['Fuentes', 'Investigación', 'Revisión', 'Informe', 'Historial'].map((t, i) => btn('tab:' + i, t, i === tab ? 'active' : '')).join('')}</nav>
  ${[sources, research, () => review(count), reportView, historyView][tab]()}`
@@ -311,10 +347,10 @@ function evidence(f) {
     )
     .join('')
 }
-function finding(f, i, controls = '') {
+function finding(f, i, controls = '', version = n - 1) {
   return `<article><div class="row between"><span class="eyebrow">Hallazgo ${i + 1}</span>${tag(f.checked ? 'Texto cotejado' : 'Sin cotejar')}</div><h3>${esc(f.claim)}</h3>${evidence(f)}
  ${f.objection ? `<p class="box">Observación · ${esc(f.objection)}</p>` : ''}
- <details><summary>Consulta y respuesta de Harvey</summary><pre>${esc(f.prompt)}</pre><div class="markdown">${markdown(f.response)}</div></details>${controls}</article>`
+ <div class="findingActions">${sec('answer:' + version + ':' + i, 'Ver respuesta de Harvey')}${controls}</div></article>`
 }
 function research() {
   const why = permission('author', 'draft') || (!admitted().length ? 'Añade una fuente admitida.' : '')
@@ -322,7 +358,7 @@ function research() {
  <div><b>1. Prepara la consulta</b>${sec('copy', 'Copiar consulta', !admitted().length ? 'Faltan fuentes admitidas.' : '')}</div>
  <div><b>2. Selecciona los originales</b>${sec('harvey', 'Abrir Harvey ↗')}</div>
  <div><b>3. Pega la respuesta</b>${btn('finding', 'Registrar hallazgo', '', why)}</div></div>
- <details><summary>Ver consulta y fuentes (${admitted().length})</summary><p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre></details>`
+ ${sec('prompt', 'Ver consulta y fuentes (' + admitted().length + ')')}`
   return `${v.state === 'draft' ? steps : ''}
  <div class="row between"><h2>Hallazgos (${v.findings.length})</h2>${sec('tab:2', 'Ver sección de revisión →')}</div>
  ${v.findings.map((f, i) => finding(f, i, v.state === 'draft' ? sec('finding:' + i, 'Editar hallazgo', why) : '')).join('')}`
@@ -337,10 +373,10 @@ function trelloPanel() {
     : v.syncError || v.sync === 'Pendiente de confirmación'
       ? 'Reintenta la sincronización. NovaLex buscará el código antes de crear una tarjeta.'
       : 'Busca el código en Trello. Si no existe, crea la tarjeta con los datos de abajo y pega su enlace aquí.'
-  return `<div class="box"><h3>Seguimiento en Trello · ${esc(v.code)}</h3>
+  return `<section class="tracking"><h3>Trello</h3>
  <p>Asignado a ${esc(v.reviewer)}</p>
  <strong>${esc(v.syncError || v.sync)}${v.synced ? ' · ' + date(v.synced) : ''}</strong><p>${v.card || role === 'coordinator' ? note : 'El coordinador vincula la tarjeta de esta revisión.'}</p>
- <div class="row">${v.card ? sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div></div>`
+ <div class="row ${!v.card && why ? 'blocked' : ''}">${v.card ? sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div>${!v.card && why ? `<small>${esc(why)}</small>` : ''}</section>`
 }
 function changes() {
   const old = s.versions[n - 2]
@@ -385,7 +421,7 @@ function review(count) {
           )
       : v.state === 'review'
         ? why
-          ? restricted('Decisión del revisor', decision)
+          ? `<div class="blocked">${decision}<small>${esc(why)}</small></div>`
           : decision
         : sec('tab:3', 'Ver informe →')
   const manage = role === 'coordinator' && data.user.name === s.coordinator
@@ -394,9 +430,7 @@ function review(count) {
     : v.state === 'review' && manage
       ? sec('assign', 'Cambiar revisor o plazo')
       : ''
-  const tracking = v.code
-    ? `<details class="tracking" ${role === 'coordinator' && v.state === 'review' && !v.card ? 'open' : ''}><summary>Trello · ${esc(v.syncError || v.sync)}</summary>${trelloPanel()}</details>`
-    : ''
+  const tracking = v.code ? trelloPanel() : ''
   return `<div class="workspace"><section><h2>Hallazgos (${v.findings.length})</h2>${changes()}
  ${v.findings.map((f, i) => finding(f, i, !why ? `<div class="row between">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>` : '')).join('') || '<p>El investigador debe registrar un hallazgo para iniciar la revisión.</p>'}
  ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
@@ -411,7 +445,7 @@ function review(count) {
 function compareVersions() {
   const prior = s.versions[n - 2]
   const column = (f, num) =>
-    `<section><h3>Versión ${num}</h3>${f ? `<strong>${esc(f.claim)}</strong>${evidence(f)}<details><summary>Consulta y respuesta</summary><pre>${esc(f.prompt)}</pre><div class="markdown">${markdown(f.response)}</div></details>` : 'Hallazgo nuevo en la versión siguiente.'}</section>`
+    `<section><h3>Versión ${num}</h3>${f ? `<strong>${esc(f.claim)}</strong>${evidence(f)}${sec('answer:' + (num - 1) + ':' + s.versions[num - 1].findings.indexOf(f), 'Ver respuesta de Harvey')}` : 'Hallazgo nuevo en la versión siguiente.'}</section>`
   modal.innerHTML = `<div class="row between"><h2 id="dialogTitle">Comparar versiones</h2>${sec('cancel', 'Cerrar')}</div>
  <p>Corrección solicitada · ${esc(prior.reason)}</p>
  ${v.findings
@@ -457,7 +491,7 @@ function reportView() {
    v.findings
      .map(
        (f, i) => `<article><h3>${i + 1}. ${esc(f.claim)}</h3>
- <details><summary>Ver fundamento y citas (${1 + (f.citations?.length || 0)})</summary>${evidence(f)}<p>${f.checked ? 'Cotejado por ' + esc(f.checker) + ' · ' + date(f.at) : 'Pendiente de cotejo'}</p></details></article>`,
+ ${sec('evidence:' + i, 'Ver fundamento y citas (' + (1 + (f.citations?.length || 0)) + ')')}</article>`,
      )
      .join('') || '<p>No hay conclusiones registradas.</p>'
  }
@@ -469,7 +503,9 @@ function reportView() {
 }
 function historyView() {
   return ` <h2>Historial de entregas</h2>${s.versions[0].sent ? `<p>Preparación inicial · ${elapsed(s.log[0].at, s.versions[0].sent)}</p>` : ''}
- ${s.versions.map((x, i) => `<details><summary>Versión ${i + 1} · ${states[x.state]}</summary>${x.decided ? `<p>Tiempo de revisión · ${elapsed(x.sent, x.decided)}</p>` : ''}<p>${esc(x.reason || x.method)}</p><p>${x.coordinator ? `Solicitud de ${esc(x.coordinator)} · ` : ''}${esc(x.acceptedBy || x.reviewer)} ${x.decided ? date(x.decided) : ''}</p>${x.by ? `<p>Autorizado por ${esc(x.by)} · ${date(x.authorized)}</p>` : ''}${x.card ? anchor(x.card, x.code) : ''}${x.findings.map((f, j) => finding(f, j)).join('')}</details>`).join('')}
+ <p>Estudio EST-${s.id.slice(0, 8)} · Corte al ${esc(day(s.date))}</p>
+ ${s.versions.map((x, i) => `<article class="row between"><b>Versión ${i + 1} · ${states[x.state]}</b><div class="row">${x.card ? anchor(x.card, 'Abrir tarjeta de Trello') : ''}${sec('version:' + i, 'Ver versión ' + (i + 1))}</div></article>`).join('')}
+ <h3>Actividad</h3>
  ${[...s.log]
    .reverse()
    .map(
@@ -639,7 +675,13 @@ async function mutate(action, fields = {}) {
   if (action === 'revise') tab = 1
   if (action === 'authorize' || action === 'accept') tab = 3
   render()
-  notify(x.versions.at(-1).syncError || 'Cambios guardados')
+  const error = x.versions.at(-1).syncError
+  if (error) notify(error)
+  else {
+    const saved = $('.saved')
+    saved.textContent = 'Cambios guardados'
+    setTimeout(() => (saved.textContent = ''), 3500)
+  }
 }
 async function copy(text) {
   try {
@@ -664,6 +706,21 @@ document.onclick = (e) => {
     modal.replaceChildren()
     return
   }
+  if (a === 'menu') return openMenu()
+  if (['home', 'studies', 'switch'].includes(a)) modal.close()
+  if (a === 'studies') {
+    navigate()
+    $('#studies').scrollIntoView({ block: 'start' })
+    return
+  }
+  if (a === 'answer') return showAnswer(s.versions[Number(i)].findings[Number(k.split(':')[2])])
+  if (a === 'evidence') return showEvidence(v.findings[i])
+  if (a === 'version') return showVersion(i)
+  if (a === 'prompt')
+    return readPanel(
+      'Consulta y fuentes',
+      `<p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre>`,
+    )
   if (a === 'user') {
     taskFilter = 'open'
     profile = directory.profiles[i]

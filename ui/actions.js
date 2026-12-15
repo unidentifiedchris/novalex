@@ -20,7 +20,13 @@ async function mutate(action, fields = {}) {
   if (action === 'revise') tab = 1
   if (action === 'authorize' || action === 'accept') tab = 3
   render()
-  notify(x.versions.at(-1).syncError || 'Cambios guardados')
+  const error = x.versions.at(-1).syncError
+  if (error) notify(error)
+  else {
+    const saved = $('.saved')
+    saved.textContent = 'Cambios guardados'
+    setTimeout(() => (saved.textContent = ''), 3500)
+  }
 }
 async function copy(text) {
   try {
@@ -45,6 +51,21 @@ document.onclick = (e) => {
     modal.replaceChildren()
     return
   }
+  if (a === 'menu') return openMenu()
+  if (['home', 'studies', 'switch'].includes(a)) modal.close()
+  if (a === 'studies') {
+    navigate()
+    $('#studies').scrollIntoView({ block: 'start' })
+    return
+  }
+  if (a === 'answer') return showAnswer(s.versions[Number(i)].findings[Number(k.split(':')[2])])
+  if (a === 'evidence') return showEvidence(v.findings[i])
+  if (a === 'version') return showVersion(i)
+  if (a === 'prompt')
+    return readPanel(
+      'Consulta y fuentes',
+      `<p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre>`,
+    )
   if (a === 'user') {
     taskFilter = 'open'
     profile = directory.profiles[i]

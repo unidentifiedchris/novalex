@@ -13,12 +13,11 @@ function studyRow(x) {
   return `<button class="studyRow" data-k="open:${x.id}"><span><strong>${esc(x.title)}</strong><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))} · Versión ${x.versions.length}</small></span>${current.state === 'review' && current.due ? `<span>Vence el ${esc(day(current.due))}</span>` : ''}${tag(current.ready && current.state === 'draft' ? 'En coordinación' : states[current.state])}<b>→</b></button>`
 }
 function menu() {
-  const create =
-    btn('create', '＋ Nuevo estudio', '', permission('author')) +
-    sec('example', 'Abrir ejemplo', permission('author'))
-  return `<div class="row between"><h1>Mis tareas</h1><div class="row">${role === 'author' ? create : ''}${sec('reload', 'Actualizar')}</div></div>
+  const why = permission('author')
+  const actions = btn('create', '＋ Nuevo estudio', '', why) + sec('example', 'Abrir ejemplo', why)
+  return `<div class="row between"><h1>Mis tareas</h1>
+ <div class="creation"><div class="row">${actions}</div>${why ? `<small>${esc(why)}</small>` : ''}</div></div>
  ${taskList()}
- <details class="allStudies"><summary>Estudios del colegio (${data.studies.length})</summary>${data.studies.map(studyRow).join('')}</details>
- ${role === 'coordinator' && data.live ? sec('board', 'Consultar tablero de Trello') : ''}
- ${role !== 'author' ? restricted('Creación de estudios · Investigador', create) : ''}`
+ <section id="studies"><div class="row between"><h2>Estudios del colegio (${data.studies.length})</h2><div class="row">${role === 'coordinator' && data.live ? sec('board', 'Consultar tablero de Trello') : ''}${sec('reload', 'Actualizar')}</div></div>
+ ${data.studies.map(studyRow).join('')}</section>`
 }

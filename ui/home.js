@@ -1,7 +1,7 @@
 function render() {
   v = s?.versions.at(-1)
   n = s?.versions.length
-  root.innerHTML = `<header><div class="wrap">${brand}${data ? `<div class="row">${sec('home', 'Mis tareas')}<span>${esc(data.user.name)}${data.user.name !== roles[role] ? ' · ' + roles[role] : ''}</span>${sec('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario')}</div>` : ''}</div></header>
+  root.innerHTML = `${navigation()}
  <main class="wrap">${screen === 'profiles' ? profiles() : screen === 'home' ? menu() : screen === 'missing' ? '<h1>Estudio no disponible</h1><p>Verifica el enlace o vuelve al menú principal.</p>' : study()}</main>`
 }
 function route() {
@@ -43,23 +43,19 @@ async function enter() {
 }
 
 async function updateTasks() {
-  if (!data || busy || modal.open || document.hidden || !data.live) return
+  if (!data || busy || document.querySelector('dialog[open]') || document.hidden || !data.live) return
   const previous = data.studies
   try {
     const fresh = await call()
-    if (data?.studies !== previous || busy || modal.open) return
+    if (data?.studies !== previous || busy || document.querySelector('dialog[open]')) return
     const changed =
       fresh.studies.length !== data.studies.length ||
       fresh.studies.some((x) => !data.studies.some((y) => x.id === y.id && x.rev === y.rev))
     if (!changed && screen !== 'home') return
-    const expanded = [...root.querySelectorAll('details')].map((d) => d.open)
     const focus = document.activeElement?.dataset.k
     data = fresh
     if (s) s = data.studies.find((x) => x.id === s.id)
     render()
-    root.querySelectorAll('details').forEach((d, i) => {
-      if (expanded[i]) d.open = true
-    })
     if (focus) root.querySelector('[data-k="' + focus + '"]')?.focus({ preventScroll: true })
   } catch {
     notify('No se pudo actualizar la bandeja. Pulsa Actualizar.')

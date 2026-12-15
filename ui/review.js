@@ -7,10 +7,10 @@ function trelloPanel() {
     : v.syncError || v.sync === 'Pendiente de confirmación'
       ? 'Reintenta la sincronización. NovaLex buscará el código antes de crear una tarjeta.'
       : 'Busca el código en Trello. Si no existe, crea la tarjeta con los datos de abajo y pega su enlace aquí.'
-  return `<div class="box"><h3>Seguimiento en Trello · ${esc(v.code)}</h3>
+  return `<section class="tracking"><h3>Trello</h3>
  <p>Asignado a ${esc(v.reviewer)}</p>
  <strong>${esc(v.syncError || v.sync)}${v.synced ? ' · ' + date(v.synced) : ''}</strong><p>${v.card || role === 'coordinator' ? note : 'El coordinador vincula la tarjeta de esta revisión.'}</p>
- <div class="row">${v.card ? sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div></div>`
+ <div class="row ${!v.card && why ? 'blocked' : ''}">${v.card ? sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div>${!v.card && why ? `<small>${esc(why)}</small>` : ''}</section>`
 }
 function changes() {
   const old = s.versions[n - 2]
@@ -55,7 +55,7 @@ function review(count) {
           )
       : v.state === 'review'
         ? why
-          ? restricted('Decisión del revisor', decision)
+          ? `<div class="blocked">${decision}<small>${esc(why)}</small></div>`
           : decision
         : sec('tab:3', 'Ver informe →')
   const manage = role === 'coordinator' && data.user.name === s.coordinator
@@ -64,9 +64,7 @@ function review(count) {
     : v.state === 'review' && manage
       ? sec('assign', 'Cambiar revisor o plazo')
       : ''
-  const tracking = v.code
-    ? `<details class="tracking" ${role === 'coordinator' && v.state === 'review' && !v.card ? 'open' : ''}><summary>Trello · ${esc(v.syncError || v.sync)}</summary>${trelloPanel()}</details>`
-    : ''
+  const tracking = v.code ? trelloPanel() : ''
   return `<div class="workspace"><section><h2>Hallazgos (${v.findings.length})</h2>${changes()}
  ${v.findings.map((f, i) => finding(f, i, !why ? `<div class="row between">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>` : '')).join('') || '<p>El investigador debe registrar un hallazgo para iniciar la revisión.</p>'}
  ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
@@ -81,7 +79,7 @@ function review(count) {
 function compareVersions() {
   const prior = s.versions[n - 2]
   const column = (f, num) =>
-    `<section><h3>Versión ${num}</h3>${f ? `<strong>${esc(f.claim)}</strong>${evidence(f)}<details><summary>Consulta y respuesta</summary><pre>${esc(f.prompt)}</pre><div class="markdown">${markdown(f.response)}</div></details>` : 'Hallazgo nuevo en la versión siguiente.'}</section>`
+    `<section><h3>Versión ${num}</h3>${f ? `<strong>${esc(f.claim)}</strong>${evidence(f)}${sec('answer:' + (num - 1) + ':' + s.versions[num - 1].findings.indexOf(f), 'Ver respuesta de Harvey')}` : 'Hallazgo nuevo en la versión siguiente.'}</section>`
   modal.innerHTML = `<div class="row between"><h2 id="dialogTitle">Comparar versiones</h2>${sec('cancel', 'Cerrar')}</div>
  <p>Corrección solicitada · ${esc(prior.reason)}</p>
  ${v.findings

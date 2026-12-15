@@ -67,10 +67,6 @@ h2,
   padding-left: 16px;
   color: #dfebe8;
 }
-header .secondary {
-  color: white;
-  border-color: #658486;
-}
 main {
   padding: 46px 0 85px;
 }
@@ -249,19 +245,16 @@ nav .active {
   border-color: var(--pine);
   color: var(--pine);
 }
-a,
-summary {
+a {
   color: var(--pine);
   font-weight: 600;
   cursor: pointer;
 }
 article,
 .report,
-details,
 .log {
   margin-bottom: 18px;
 }
-details,
 .log {
   border-top: 1px solid var(--line);
   padding-top: 14px;
@@ -560,9 +553,6 @@ legend {
     font-weight: 600;
     font-size: 19px;
   }
-  .workspace article details:last-child {
-    margin-bottom: 0;
-  }
   .correction {
     border-left: 3px solid #b6975f;
     padding: 6px 16px;
@@ -577,9 +567,6 @@ legend {
   .correction button {
     padding: 3px 9px;
     font-size: 14px;
-  }
-  .restricted .row {
-    margin-top: 12px;
   }
   .tracking {
     margin-top: 24px;
@@ -639,11 +626,8 @@ legend {
   font-weight: 600;
   color: var(--pine);
 }
-.allStudies {
+#studies {
   margin: 36px 0 20px;
-}
-.allStudies summary {
-  margin-bottom: 14px;
 }
 nav button[data-k='filter:late'].active {
   border-bottom-color: #a45622;
@@ -666,4 +650,116 @@ nav button[data-k='filter:late'].active {
   .team .person strong {
     font-size: 25px;
   }
+}
+.mast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.hamburger {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 1px solid var(--line);
+  color: var(--pine);
+  background: transparent;
+}
+.saved {
+  color: var(--pine);
+  font-size: 14px;
+}
+.wordmark {
+  font:
+    28px Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+.identity {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 15px;
+}
+dialog:has(.drawer) {
+  margin: 0 auto 0 0;
+  width: min(365px, 95%);
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  padding: 32px;
+  background: var(--paper);
+}
+.drawer .row h2 {
+  margin: 0;
+}
+.drawer p {
+  margin: 10px 0 32px;
+}
+.drawer > .control {
+  margin: 12px 0;
+}
+.drawer > .control button {
+  text-align: left;
+  background: white;
+  color: var(--pine);
+}
+.drawer > .control button:hover {
+  color: white;
+  background: var(--pine);
+}
+.drawer > .control:last-child {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 24px;
+}
+.creation .control small,
+.blocked .control small {
+  display: none;
+}
+.creation > small,
+.blocked > small {
+  margin-top: 6px;
+}
+.creation > small {
+  text-align: right;
+}
+.titleRow .studyTitle {
+  flex: 1;
+  min-width: 0;
+}
+.findingActions {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin-top: 18px;
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.findingActions button {
+  font-size: 14px;
+  padding: 9px 12px;
+}
+.tracking {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.tracking p {
+  margin: 6px 0;
+}
+.tracking .row {
+  margin-top: 12px;
+}
+.steps + .control {
+  width: fit-content;
+  margin: 14px 0;
+}
+#studies .between {
+  margin-bottom: 16px;
+}
+#studies h2 {
+  margin: 0;
 }

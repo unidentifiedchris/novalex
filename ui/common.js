@@ -28,7 +28,12 @@ const states = {
   authorized: 'Emisión autorizada',
 }
 const date = (x) =>
-  new Date(x).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Caracas' })
+  new Date(x).toLocaleString('es-VE', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hour12: false,
+    timeZone: 'America/Caracas',
+  })
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Caracas' }).format(new Date())
 const day = (x) => x.split('-').reverse().join('/')
 const btn = (k, t, c = '', reason = '') =>

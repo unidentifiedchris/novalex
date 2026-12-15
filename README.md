@@ -10,7 +10,7 @@ Abre [NovaLex.html](NovaLex.html) en Chrome, selecciona **Investigador** y pulsa
 
 La demostración se guarda en ese navegador y en esa ubicación. Si usabas la versión anterior, conserva una copia del archivo original. Para acceder a los estudios guardados por el navegador puede ser necesario colocar la versión nueva en la misma ruta y con el nombre anterior. El almacenamiento de archivos locales depende del navegador. Usa únicamente información pública de prueba.
 
-En el piloto compartido, entra con la contraseña del colegio y elige un perfil. Quien conozca la contraseña puede elegir cualquier perfil, incluido el de Responsable. Abre **☰** para ir a **Mis tareas**, consultar **Estudios del colegio** o elegir **Cambiar usuario**. El siguiente integrante podrá abrir el mismo estudio con sus permisos.
+En el piloto compartido, entra con la contraseña del colegio y elige un perfil. Quien conozca la contraseña puede elegir cualquier perfil, incluido el de Responsable. Usa el panel izquierdo para ir a **Mis tareas**, consultar **Estudios del colegio** o elegir **Cambiar usuario**. El siguiente integrante podrá abrir el mismo estudio con sus permisos.
 
 ## Mis tareas
 

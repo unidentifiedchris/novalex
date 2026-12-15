@@ -20,7 +20,20 @@ writeFileSync('web/markdown.js', vendor)
 const script =
   stripTypeScriptTypes(read('src/trello.ts').replace('export ', '')) +
   '\n' +
-  ['common', 'tasks', 'menu', 'navigation', 'home', 'study', 'research', 'review', 'report', 'forms', 'actions']
+  [
+    'common',
+    'tasks',
+    'menu',
+    'sidebar',
+    'navigation',
+    'home',
+    'study',
+    'research',
+    'review',
+    'report',
+    'forms',
+    'actions',
+  ]
     .map((k) => read('ui/' + k + '.js'))
     .join('\n')
 writeFileSync('web/app.js', script)

@@ -1,16 +1,3 @@
-function navigation() {
-  if (!data) return `<header><div class="wrap">${brand}</div></header>`
-  return `<div class="wrap mast">
- <button type="button" aria-label="Abrir menú" aria-haspopup="dialog" data-k="menu" class="hamburger"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
- <span class="wordmark">NovaLex</span><span class="saved" role="status"></span><span class="identity">${esc(data.user.name)}${data.user.name !== roles[role] ? ' · ' + roles[role] : ''}</span></div>`
-}
-function openMenu() {
-  modal.innerHTML = `<section class="drawer"><div class="row between"><h2 id="dialogTitle">NovaLex</h2>${sec('cancel', 'Cerrar')}</div>
- <p>Sistema Legal Tech de Investigación Jurídica</p>
- ${sec('home', 'Mis tareas')}${sec('studies', 'Estudios del colegio')}
- ${sec('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario')}</section>`
-  modal.showModal()
-}
 function readPanel(title, body) {
   const reader = document.createElement('dialog')
   reader.setAttribute('aria-label', title)

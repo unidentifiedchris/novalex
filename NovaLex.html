@@ -659,80 +659,13 @@ nav button[data-k='filter:late'].active {
     font-size: 25px;
   }
 }
-.mast {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 18px 0 14px;
-  border-bottom: 1px solid var(--line);
-}
-.hamburger {
-  display: grid;
-  place-items: center;
-  padding: 8px;
-  border: 1px solid var(--line);
-  color: var(--pine);
-  background: transparent;
-}
-.saved {
-  color: var(--pine);
-  font-size: 14px;
-}
-.wordmark {
-  font:
-    28px Georgia,
-    serif;
-  letter-spacing: -0.04em;
-}
-.identity {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 15px;
-}
-dialog:has(.drawer) {
-  margin: 0 auto 0 0;
-  width: min(365px, 95%);
-  height: 100dvh;
-  max-height: 100dvh;
-  border: 0;
-  border-radius: 0;
-  padding: 32px;
-  background: var(--paper);
-}
-.drawer .row h2 {
-  margin: 0;
-}
-.drawer p {
-  margin: 10px 0 32px;
-}
-.drawer > .control {
-  margin: 12px 0;
-}
-.drawer > .control button {
-  text-align: left;
-  background: white;
-  color: var(--pine);
-}
-.drawer > .control button:hover {
-  color: white;
-  background: var(--pine);
-}
-.drawer > .control:last-child {
-  border-top: 1px solid var(--line);
-  padding-top: 20px;
-  margin-top: 24px;
-}
-.creation .control small,
 .blocked .control small {
   display: none;
 }
-.creation > small,
 .blocked > small {
   margin-top: 6px;
 }
-.creation > small {
-  text-align: right;
-}
+
 .titleRow .studyTitle {
   flex: 1;
   min-width: 0;
@@ -770,6 +703,239 @@ dialog:has(.drawer) {
 }
 #studies h2 {
   margin: 0;
+}
+@media screen {
+  .shell {
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+    min-height: 100dvh;
+    background: #fff;
+    --ink: #201f1e;
+    --muted: #615e5a;
+    --line: #e6e4e1;
+    --pine: #282725;
+    color: var(--ink);
+  }
+  .shell.compact {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    height: 100dvh;
+    background: #100f0e;
+    color: #f5f4ef;
+    padding: 15px 10px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #494642 transparent;
+  }
+  .sidebar button {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 450;
+    color: #c3c0bb;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    padding: 8px 12px;
+  }
+  .sidebar button svg {
+    flex: none;
+  }
+  .sidebar button span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .sidebar button:not(:disabled):hover,
+  .sidebar button[aria-current] {
+    background: #32302d;
+    color: #fff;
+    transform: none;
+  }
+  .sidebar button:disabled {
+    color: #918f8b;
+  }
+  .sideTop {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-bottom: 24px;
+  }
+  .sideTop strong {
+    padding: 0 5px;
+    margin-right: auto;
+    font:
+      29px Georgia,
+      serif;
+    letter-spacing: -1px;
+  }
+  .sideTop button {
+    width: 34px;
+    min-height: 36px;
+    padding: 7px;
+    color: white;
+  }
+  .sideTop button span {
+    display: none;
+  }
+  .sidebar small {
+    font-size: 12px;
+    color: #aba8a3;
+    padding: 0 12px 12px;
+  }
+  .sidebar [data-k='create'] svg {
+    background: #35332f;
+    border-radius: 5px;
+    padding: 3px;
+    width: 25px;
+    height: 25px;
+    margin-left: -3px;
+    margin-right: -3px;
+  }
+  .recents {
+    margin: 24px 0 32px;
+    overflow-y: auto;
+    min-height: 72px;
+    scrollbar-width: thin;
+  }
+  .recents h2 {
+    line-height: 1.3;
+    font-family: inherit;
+    letter-spacing: 0;
+    color: #b9b6b2;
+    margin: 0 12px 10px;
+    font-size: 13px;
+    font-weight: 550;
+  }
+  .recents button {
+    min-height: 34px;
+    font-size: 14px;
+  }
+  .recents svg {
+    width: 15px;
+    margin: 0 2px;
+  }
+  .sideBottom {
+    border-top: 1px solid #35332f;
+    padding-top: 16px;
+    margin-top: auto;
+  }
+  .sideBottom strong {
+    display: block;
+    font-size: 15px;
+    padding: 0 12px;
+  }
+  .sideBottom button {
+    margin-top: 5px;
+  }
+  .saved:not(:empty) {
+    display: block;
+    font-size: 13px;
+    color: #bddfcf;
+    padding: 0 12px 10px;
+  }
+  .compact .sideTop {
+    flex-direction: column;
+  }
+  .compact .sidebar :is(strong, small, button span, .recents, .saved) {
+    display: none;
+  }
+  .compact .sidebar button {
+    justify-content: center;
+  }
+  .shell main {
+    margin-block: 0;
+    width: min(1100px, calc(100% - 76px));
+    padding-top: 32px;
+    min-width: 0;
+  }
+  .shell h1,
+  .shell .studyRow strong,
+  .shell main h2 {
+    font-family: inherit;
+    letter-spacing: -0.025em;
+    font-weight: 600;
+  }
+  .shell h1 {
+    font-size: 28px;
+    margin: 0;
+  }
+  .shell .studyTitle {
+    font-size: 22px;
+  }
+  .shell .question {
+    margin-top: 10px;
+  }
+  .shell main h2 {
+    font-size: 21px;
+  }
+  .shell .studyRow strong {
+    font-size: 18px;
+  }
+  .shell .studyRow {
+    padding: 18px 8px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    margin: 0;
+  }
+  .shell main button:not(:disabled):hover {
+    transform: none;
+    background: #383632;
+  }
+  .shell main .studyRow:not(:disabled):hover,
+  .shell main nav button:not(:disabled):hover {
+    background: #f6f5f3;
+    color: #232220;
+  }
+  .shell .studyRow:hover small {
+    color: var(--muted);
+  }
+  .shell main .secondary {
+    border-color: #d5d3cf;
+  }
+  .shell .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(232px, 28%);
+    gap: 24px;
+  }
+  .shell .workspace aside,
+  .shell .empty,
+  .shell .box {
+    background: #f6f5f3;
+    border-color: #d8d6d2;
+  }
+  .shell .workspace article,
+  .shell .steps {
+    border-color: var(--line);
+  }
+  .shell .tag {
+    background: #efeeeb;
+    color: #56524c;
+  }
+  .shell main nav {
+    margin-top: 26px;
+  }
+  .shell .steps > div {
+    align-content: space-between;
+    padding: 0 15px;
+  }
+  .shell article h3 {
+    font-size: 18px;
+  }
+  .shell .studyRow small {
+    color: #64615c;
+  }
 }
 </style>
 </head>
@@ -1645,7 +1811,12 @@ const states = {
   authorized: 'Emisión autorizada',
 }
 const date = (x) =>
-  new Date(x).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Caracas' })
+  new Date(x).toLocaleString('es-VE', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hour12: false,
+    timeZone: 'America/Caracas',
+  })
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Caracas' }).format(new Date())
 const day = (x) => x.split('-').reverse().join('/')
 const btn = (k, t, c = '', reason = '') =>
@@ -1773,28 +1944,60 @@ function studyRow(x) {
   return `<button class="studyRow" data-k="open:${x.id}"><span><strong>${esc(x.title)}</strong><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))} · Versión ${x.versions.length}</small></span>${current.state === 'review' && current.due ? `<span>Vence el ${esc(day(current.due))}</span>` : ''}${tag(current.ready && current.state === 'draft' ? 'En coordinación' : states[current.state])}<b>→</b></button>`
 }
 function menu() {
-  const why = permission('author')
-  const actions = btn('create', '＋ Nuevo estudio', '', why) + sec('example', 'Abrir ejemplo', why)
-  return `<div class="row between"><h1>Mis tareas</h1>
- <div class="creation"><div class="row">${actions}</div>${why ? `<small>${esc(why)}</small>` : ''}</div></div>
- ${taskList()}
- <section id="studies"><div class="row between"><h2>Estudios del colegio (${data.studies.length})</h2><div class="row">${role === 'coordinator' && data.live ? sec('board', 'Consultar tablero de Trello') : ''}${sec('reload', 'Actualizar')}</div></div>
- ${data.studies.map(studyRow).join('')}</section>`
+  return `<div class="row between"><h1>Mis tareas</h1>${sec('reload', 'Actualizar')}</div>${taskList()}`
+}
+function studiesView() {
+  return `<section id="studies"><div class="row between"><h1>Estudios del colegio</h1>${sec('reload', 'Actualizar')}</div>
+ ${data.studies.map(studyRow).join('') || '<p class="empty">Aún no hay estudios registrados.</p>'}</section>`
 }
 
+let compact = false
+const glyphs = {
+  panel: 'M4 4h16v16H4z M14 4v16',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6',
+  plus: 'M12 4v16 M4 12h16',
+  tasks: 'M9 6h12 M9 12h12 M9 18h12 M2 5l2 2 3-4 M2 11l2 2 3-4 M2 17l2 2 3-4',
+  studies: 'M2 6V4h7l3 3h10v13H2V6z M2 10h20',
+  example: 'M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4',
+  board: 'M3 4h18v16H3z M8 8v8 M15 8v4',
+  recent: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  swap: 'M3 8h17l-4-4 M21 16H4l4 4',
+}
+function sideLink(k, label, icon, active = false, why = '') {
+  return `<button type="button" data-k="${esc(k)}" aria-label="${esc(label)}" title="${esc(why || label)}" ${active ? 'aria-current="page"' : ''} ${why ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[icon]}"/></svg><span>${esc(label)}</span></button>`
+}
 function navigation() {
   if (!data) return `<header><div class="wrap">${brand}</div></header>`
-  return `<div class="wrap mast">
- <button type="button" aria-label="Abrir menú" aria-haspopup="dialog" data-k="menu" class="hamburger"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
- <span class="wordmark">NovaLex</span><span class="saved" role="status"></span><span class="identity">${esc(data.user.name)}${data.user.name !== roles[role] ? ' · ' + roles[role] : ''}</span></div>`
+  const why = permission('author')
+  const recent = [...data.studies].sort((a, b) => b.log.at(-1).at.localeCompare(a.log.at(-1).at)).slice(0, 8)
+  return `<div class="sidebar" role="navigation" aria-label="Navegación principal">
+ <div class="sideTop"><strong>NovaLex</strong>${sideLink('panel', compact ? 'Ampliar panel' : 'Contraer panel', 'panel')}${sideLink('search', 'Buscar estudios', 'search')}</div>
+ ${sideLink('create', 'Nuevo estudio', 'plus', false, why)}
+ ${sideLink('example', 'Abrir ejemplo', 'example', false, why)}
+ ${why ? `<small>${esc(why)}</small>` : ''}
+ ${sideLink('home', 'Mis tareas', 'tasks', screen === 'home')}
+ ${sideLink('studies', 'Estudios del colegio', 'studies', screen === 'studies')}
+ ${role === 'coordinator' && data.live ? sideLink('board', 'Tablero de Trello', 'board') : ''}
+ <section class="recents">${recent.length ? '<h2>Recientes</h2>' : ''}${recent.map((x) => sideLink('recent:' + x.id, x.title, 'recent', s?.id === x.id)).join('')}</section>
+ <div class="sideBottom"><span class="saved" role="status"></span><strong>${esc(data.user.name)}</strong>${data.user.name !== roles[role] ? `<small>${roles[role]}</small>` : ''}
+ ${sideLink('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario', 'swap')}</div></div>`
 }
-function openMenu() {
-  modal.innerHTML = `<section class="drawer"><div class="row between"><h2 id="dialogTitle">NovaLex</h2>${sec('cancel', 'Cerrar')}</div>
- <p>Sistema Legal Tech de Investigación Jurídica</p>
- ${sec('home', 'Mis tareas')}${sec('studies', 'Estudios del colegio')}
- ${sec('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario')}</section>`
+function searchStudies() {
+  modal.innerHTML = `<div class="row between"><h2 id="dialogTitle">Buscar estudios</h2>${sec('cancel', 'Cerrar')}</div><input type="search" autofocus placeholder="Título, pregunta o código" aria-label="Título, pregunta o código"><div class="matches"></div>`
+  const input = modal.querySelector('input')
+  const normalize = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  input.oninput = () => {
+    const match = normalize(input.value.trim())
+    const studies = data.studies.filter((x) =>
+      normalize(x.title + ' ' + x.question + ' EST-' + x.id).includes(match),
+    )
+    modal.querySelector('.matches').innerHTML =
+      studies.map(studyRow).join('') || '<p>No se encontraron estudios.</p>'
+  }
+  input.oninput()
   modal.showModal()
 }
+
 function readPanel(title, body) {
   const reader = document.createElement('dialog')
   reader.setAttribute('aria-label', title)
@@ -1829,13 +2032,14 @@ function showVersion(i) {
 function render() {
   v = s?.versions.at(-1)
   n = s?.versions.length
+  root.className = data ? 'shell' + (compact ? ' compact' : '') : ''
   root.innerHTML = `${navigation()}
- <main class="wrap">${screen === 'profiles' ? profiles() : screen === 'home' ? menu() : screen === 'missing' ? '<h1>Estudio no disponible</h1><p>Verifica el enlace o vuelve al menú principal.</p>' : study()}</main>`
+ <main class="wrap">${screen === 'profiles' ? profiles() : screen === 'home' ? menu() : screen === 'studies' ? studiesView() : screen === 'missing' ? '<h1>Estudio no disponible</h1><p>Verifica el enlace o vuelve al menú principal.</p>' : study()}</main>`
 }
 function route() {
   const id = location.hash.slice(1)
   s = data.studies.find((x) => x.id === id)
-  screen = !id ? 'home' : s ? 'study' : 'missing'
+  screen = !id ? 'home' : id === 'studies' ? 'studies' : s ? 'study' : 'missing'
   const current = s?.versions.at(-1)
   tab =
     current?.state === 'review' ||
@@ -2298,13 +2502,15 @@ document.onclick = (e) => {
     modal.replaceChildren()
     return
   }
-  if (a === 'menu') return openMenu()
-  if (['home', 'studies', 'switch'].includes(a)) modal.close()
-  if (a === 'studies') {
-    navigate()
-    $('#studies').scrollIntoView({ block: 'start' })
+  if (a === 'panel') {
+    compact = !compact
+    render()
+    $('[data-k="panel"]').focus()
     return
   }
+  if (a === 'search') return searchStudies()
+  if (a === 'recent') return navigate(i)
+  if (a === 'studies') return navigate('studies')
   if (a === 'answer') return showAnswer(s.versions[Number(i)].findings[Number(k.split(':')[2])])
   if (a === 'evidence') return showEvidence(v.findings[i])
   if (a === 'version') return showVersion(i)
@@ -2314,6 +2520,7 @@ document.onclick = (e) => {
       `<p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre>`,
     )
   if (a === 'user') {
+    compact = false
     taskFilter = 'open'
     profile = directory.profiles[i]
     role = profile.role
@@ -2344,7 +2551,10 @@ document.onclick = (e) => {
     tab = Number(k.split(':')[2])
     return render()
   }
-  if (a === 'open') return navigate(i)
+  if (a === 'open') {
+    modal.close()
+    return navigate(i)
+  }
   if (a === 'tab') {
     tab = +i
     render()

@@ -53,7 +53,12 @@ const states = {
   authorized: 'Emisión autorizada',
 }
 const date = (x) =>
-  new Date(x).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Caracas' })
+  new Date(x).toLocaleString('es-VE', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hour12: false,
+    timeZone: 'America/Caracas',
+  })
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Caracas' }).format(new Date())
 const day = (x) => x.split('-').reverse().join('/')
 const btn = (k, t, c = '', reason = '') =>
@@ -181,28 +186,60 @@ function studyRow(x) {
   return `<button class="studyRow" data-k="open:${x.id}"><span><strong>${esc(x.title)}</strong><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))} · Versión ${x.versions.length}</small></span>${current.state === 'review' && current.due ? `<span>Vence el ${esc(day(current.due))}</span>` : ''}${tag(current.ready && current.state === 'draft' ? 'En coordinación' : states[current.state])}<b>→</b></button>`
 }
 function menu() {
-  const why = permission('author')
-  const actions = btn('create', '＋ Nuevo estudio', '', why) + sec('example', 'Abrir ejemplo', why)
-  return `<div class="row between"><h1>Mis tareas</h1>
- <div class="creation"><div class="row">${actions}</div>${why ? `<small>${esc(why)}</small>` : ''}</div></div>
- ${taskList()}
- <section id="studies"><div class="row between"><h2>Estudios del colegio (${data.studies.length})</h2><div class="row">${role === 'coordinator' && data.live ? sec('board', 'Consultar tablero de Trello') : ''}${sec('reload', 'Actualizar')}</div></div>
- ${data.studies.map(studyRow).join('')}</section>`
+  return `<div class="row between"><h1>Mis tareas</h1>${sec('reload', 'Actualizar')}</div>${taskList()}`
+}
+function studiesView() {
+  return `<section id="studies"><div class="row between"><h1>Estudios del colegio</h1>${sec('reload', 'Actualizar')}</div>
+ ${data.studies.map(studyRow).join('') || '<p class="empty">Aún no hay estudios registrados.</p>'}</section>`
 }
 
+let compact = false
+const glyphs = {
+  panel: 'M4 4h16v16H4z M14 4v16',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0 M15 15l6 6',
+  plus: 'M12 4v16 M4 12h16',
+  tasks: 'M9 6h12 M9 12h12 M9 18h12 M2 5l2 2 3-4 M2 11l2 2 3-4 M2 17l2 2 3-4',
+  studies: 'M2 6V4h7l3 3h10v13H2V6z M2 10h20',
+  example: 'M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h4',
+  board: 'M3 4h18v16H3z M8 8v8 M15 8v4',
+  recent: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  swap: 'M3 8h17l-4-4 M21 16H4l4 4',
+}
+function sideLink(k, label, icon, active = false, why = '') {
+  return `<button type="button" data-k="${esc(k)}" aria-label="${esc(label)}" title="${esc(why || label)}" ${active ? 'aria-current="page"' : ''} ${why ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[icon]}"/></svg><span>${esc(label)}</span></button>`
+}
 function navigation() {
   if (!data) return `<header><div class="wrap">${brand}</div></header>`
-  return `<div class="wrap mast">
- <button type="button" aria-label="Abrir menú" aria-haspopup="dialog" data-k="menu" class="hamburger"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
- <span class="wordmark">NovaLex</span><span class="saved" role="status"></span><span class="identity">${esc(data.user.name)}${data.user.name !== roles[role] ? ' · ' + roles[role] : ''}</span></div>`
+  const why = permission('author')
+  const recent = [...data.studies].sort((a, b) => b.log.at(-1).at.localeCompare(a.log.at(-1).at)).slice(0, 8)
+  return `<div class="sidebar" role="navigation" aria-label="Navegación principal">
+ <div class="sideTop"><strong>NovaLex</strong>${sideLink('panel', compact ? 'Ampliar panel' : 'Contraer panel', 'panel')}${sideLink('search', 'Buscar estudios', 'search')}</div>
+ ${sideLink('create', 'Nuevo estudio', 'plus', false, why)}
+ ${sideLink('example', 'Abrir ejemplo', 'example', false, why)}
+ ${why ? `<small>${esc(why)}</small>` : ''}
+ ${sideLink('home', 'Mis tareas', 'tasks', screen === 'home')}
+ ${sideLink('studies', 'Estudios del colegio', 'studies', screen === 'studies')}
+ ${role === 'coordinator' && data.live ? sideLink('board', 'Tablero de Trello', 'board') : ''}
+ <section class="recents">${recent.length ? '<h2>Recientes</h2>' : ''}${recent.map((x) => sideLink('recent:' + x.id, x.title, 'recent', s?.id === x.id)).join('')}</section>
+ <div class="sideBottom"><span class="saved" role="status"></span><strong>${esc(data.user.name)}</strong>${data.user.name !== roles[role] ? `<small>${roles[role]}</small>` : ''}
+ ${sideLink('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario', 'swap')}</div></div>`
 }
-function openMenu() {
-  modal.innerHTML = `<section class="drawer"><div class="row between"><h2 id="dialogTitle">NovaLex</h2>${sec('cancel', 'Cerrar')}</div>
- <p>Sistema Legal Tech de Investigación Jurídica</p>
- ${sec('home', 'Mis tareas')}${sec('studies', 'Estudios del colegio')}
- ${sec('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario')}</section>`
+function searchStudies() {
+  modal.innerHTML = `<div class="row between"><h2 id="dialogTitle">Buscar estudios</h2>${sec('cancel', 'Cerrar')}</div><input type="search" autofocus placeholder="Título, pregunta o código" aria-label="Título, pregunta o código"><div class="matches"></div>`
+  const input = modal.querySelector('input')
+  const normalize = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  input.oninput = () => {
+    const match = normalize(input.value.trim())
+    const studies = data.studies.filter((x) =>
+      normalize(x.title + ' ' + x.question + ' EST-' + x.id).includes(match),
+    )
+    modal.querySelector('.matches').innerHTML =
+      studies.map(studyRow).join('') || '<p>No se encontraron estudios.</p>'
+  }
+  input.oninput()
   modal.showModal()
 }
+
 function readPanel(title, body) {
   const reader = document.createElement('dialog')
   reader.setAttribute('aria-label', title)
@@ -237,13 +274,14 @@ function showVersion(i) {
 function render() {
   v = s?.versions.at(-1)
   n = s?.versions.length
+  root.className = data ? 'shell' + (compact ? ' compact' : '') : ''
   root.innerHTML = `${navigation()}
- <main class="wrap">${screen === 'profiles' ? profiles() : screen === 'home' ? menu() : screen === 'missing' ? '<h1>Estudio no disponible</h1><p>Verifica el enlace o vuelve al menú principal.</p>' : study()}</main>`
+ <main class="wrap">${screen === 'profiles' ? profiles() : screen === 'home' ? menu() : screen === 'studies' ? studiesView() : screen === 'missing' ? '<h1>Estudio no disponible</h1><p>Verifica el enlace o vuelve al menú principal.</p>' : study()}</main>`
 }
 function route() {
   const id = location.hash.slice(1)
   s = data.studies.find((x) => x.id === id)
-  screen = !id ? 'home' : s ? 'study' : 'missing'
+  screen = !id ? 'home' : id === 'studies' ? 'studies' : s ? 'study' : 'missing'
   const current = s?.versions.at(-1)
   tab =
     current?.state === 'review' ||
@@ -706,13 +744,15 @@ document.onclick = (e) => {
     modal.replaceChildren()
     return
   }
-  if (a === 'menu') return openMenu()
-  if (['home', 'studies', 'switch'].includes(a)) modal.close()
-  if (a === 'studies') {
-    navigate()
-    $('#studies').scrollIntoView({ block: 'start' })
+  if (a === 'panel') {
+    compact = !compact
+    render()
+    $('[data-k="panel"]').focus()
     return
   }
+  if (a === 'search') return searchStudies()
+  if (a === 'recent') return navigate(i)
+  if (a === 'studies') return navigate('studies')
   if (a === 'answer') return showAnswer(s.versions[Number(i)].findings[Number(k.split(':')[2])])
   if (a === 'evidence') return showEvidence(v.findings[i])
   if (a === 'version') return showVersion(i)
@@ -722,6 +762,7 @@ document.onclick = (e) => {
       `<p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre>`,
     )
   if (a === 'user') {
+    compact = false
     taskFilter = 'open'
     profile = directory.profiles[i]
     role = profile.role
@@ -752,7 +793,10 @@ document.onclick = (e) => {
     tab = Number(k.split(':')[2])
     return render()
   }
-  if (a === 'open') return navigate(i)
+  if (a === 'open') {
+    modal.close()
+    return navigate(i)
+  }
   if (a === 'tab') {
     tab = +i
     render()

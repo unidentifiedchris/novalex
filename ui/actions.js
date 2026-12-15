@@ -51,13 +51,15 @@ document.onclick = (e) => {
     modal.replaceChildren()
     return
   }
-  if (a === 'menu') return openMenu()
-  if (['home', 'studies', 'switch'].includes(a)) modal.close()
-  if (a === 'studies') {
-    navigate()
-    $('#studies').scrollIntoView({ block: 'start' })
+  if (a === 'panel') {
+    compact = !compact
+    render()
+    $('[data-k="panel"]').focus()
     return
   }
+  if (a === 'search') return searchStudies()
+  if (a === 'recent') return navigate(i)
+  if (a === 'studies') return navigate('studies')
   if (a === 'answer') return showAnswer(s.versions[Number(i)].findings[Number(k.split(':')[2])])
   if (a === 'evidence') return showEvidence(v.findings[i])
   if (a === 'version') return showVersion(i)
@@ -67,6 +69,7 @@ document.onclick = (e) => {
       `<p>NovaLex no envía documentos a Harvey.</p><pre>${esc(prompt())}</pre>`,
     )
   if (a === 'user') {
+    compact = false
     taskFilter = 'open'
     profile = directory.profiles[i]
     role = profile.role
@@ -97,7 +100,10 @@ document.onclick = (e) => {
     tab = Number(k.split(':')[2])
     return render()
   }
-  if (a === 'open') return navigate(i)
+  if (a === 'open') {
+    modal.close()
+    return navigate(i)
+  }
   if (a === 'tab') {
     tab = +i
     render()

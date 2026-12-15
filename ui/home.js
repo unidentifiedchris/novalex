@@ -1,13 +1,14 @@
 function render() {
   v = s?.versions.at(-1)
   n = s?.versions.length
+  root.className = data ? 'shell' + (compact ? ' compact' : '') : ''
   root.innerHTML = `${navigation()}
- <main class="wrap">${screen === 'profiles' ? profiles() : screen === 'home' ? menu() : screen === 'missing' ? '<h1>Estudio no disponible</h1><p>Verifica el enlace o vuelve al menú principal.</p>' : study()}</main>`
+ <main class="wrap">${screen === 'profiles' ? profiles() : screen === 'home' ? menu() : screen === 'studies' ? studiesView() : screen === 'missing' ? '<h1>Estudio no disponible</h1><p>Verifica el enlace o vuelve al menú principal.</p>' : study()}</main>`
 }
 function route() {
   const id = location.hash.slice(1)
   s = data.studies.find((x) => x.id === id)
-  screen = !id ? 'home' : s ? 'study' : 'missing'
+  screen = !id ? 'home' : id === 'studies' ? 'studies' : s ? 'study' : 'missing'
   const current = s?.versions.at(-1)
   tab =
     current?.state === 'review' ||

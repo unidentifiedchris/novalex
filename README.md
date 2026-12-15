@@ -12,13 +12,27 @@ La demostración se guarda en ese navegador y en esa ubicación. Si usabas la ve
 
 En el piloto compartido, entra con la contraseña del colegio y elige un perfil. Quien conozca la contraseña puede elegir cualquier perfil, incluido el de Responsable. Para ceder el equipo pulsa **Cambiar usuario**. El siguiente integrante podrá abrir el mismo estudio con sus permisos.
 
+## Mis tareas
+
+Al elegir tu perfil verás tus propias **Pendientes**, **Vencidas** y **Completadas**. Los encargos con fecha se ordenan por vencimiento. Abre una tarea para ir a su sección. En **Estudios del colegio** puedes consultar los demás estudios. El acceso es compartido y los nombres identifican perfiles de demostración.
+
+En **Revisión**, el investigador pulsa **Enviar a coordinación** cuando termina de preparar los hallazgos. La versión queda cerrada para edición. El coordinador recibe la tarea de asignarla. El revisor recibe el encargo y, si pide cambios, la devolución le aparece al investigador. Cuando acepta, el responsable designado recibe la tarea de autorizar la emisión.
+
 ## Del estudio al informe
 
 1. **Investigador.** Define la pregunta y la fecha de corte. En **Fuentes**, registra los originales y comprueba la vigencia y las reformas aplicables. Las fuentes reservadas se excluyen de la consulta y de las citas. Los demás participantes del estudio pueden ver su ficha.
 2. **Investigador.** En **Investigación**, copia la consulta, abre Harvey en otra ventana, selecciona los originales y ejecuta la consulta allí. En **Registrar hallazgo**, pega la respuesta. Comprueba la vista con formato y escribe tu conclusión por separado. Incorpora el pasaje y su ubicación. Añade otra cita si necesitas justificar una excepción.
-3. **Coordinador.** En **Revisión**, indica el plazo, el método y las limitaciones. Al solicitar la revisión se cierra la edición. Si Trello está conectado, abre la tarjeta creada. Si falta confirmación, busca el código de la revisión antes de crear otra. Puedes copiar los datos y vincular la tarjeta manualmente.
+3. **Coordinador.** Abre **Asignar revisión**, selecciona al revisor y registra el plazo, el método y las limitaciones. El piloto crea una tarjeta en Trello. Para reasignar el mismo encargo, usa **Cambiar revisor o plazo**. El nuevo revisor debe cotejar nuevamente las citas.
 4. **Revisor.** Abre los originales y coteja todas las citas de cada hallazgo. Si la conclusión carece de fundamento, pulsa **Objetar este hallazgo** y explica el motivo. Si todo está conforme, acepta las conclusiones. Mover la tarjeta de Trello no cambia esta decisión.
 5. **Responsable.** Lee la vista previa en **Informe**. Autoriza la emisión y pulsa **Imprimir / Guardar PDF**. La autorización queda registrada en el estudio.
+
+## ¿Cómo compruebo la sincronización?
+
+1. Abre una revisión activa en el piloto compartido. Despliega **Trello** y abre la tarjeta.
+2. Cambia la fecha límite o mueve la tarjeta a otra lista en el tablero. La pantalla de NovaLex se actualiza cada 30 segundos mientras esté visible y no haya un formulario abierto. Puedes pulsar **Actualizar estado** para hacer la consulta de inmediato.
+3. Para reasignar desde Trello, deja un solo miembro vinculado a un perfil revisor. Si quedan varios o ninguno, coordinación deberá resolver el conflicto. La reasignación real puede notificar a la cuenta seleccionada.
+4. Desde NovaLex, inicia la revisión para mover la tarjeta a **Doing**. Aceptar o devolver la versión cierra ese encargo en **Done**. Una nueva versión recibe otra tarjeta. La autorización se registra únicamente en el portal.
+5. Si se interrumpe el envío, entra como coordinador y abre **Resolver sincronización**. Pulsa **Reintentar sincronización**. El sistema busca la referencia única antes de volver a crear una tarjeta.
 
 ## ¿Por qué aparece otra versión?
 

@@ -27,6 +27,10 @@ La modalidad independiente con Cloudflare Access sigue un proceso distinto. Usa 
 
 Para conectar un tablero privado de prueba, configura `TRELLO_KEY`, `TRELLO_TOKEN`, `TRELLO_LIST`, `TRELLO_BOARD` y `TRELLO_MEMBER`. En el servidor local corresponden al archivo .env. En el piloto compartido usa los secretos del entorno. Confirma que la lista pertenezca al tablero y que el miembro corresponda al revisor.
 
-La tarjeta incluye el código, la versión, el vencimiento en Caracas, la cantidad de hallazgos y las tareas de revisión. El enlace del servidor local solo funciona en el mismo equipo. Si Trello no confirma la creación, busca el código en el tablero y vincula la tarjeta existente. El botón **Actualizar estado** consulta la lista en la que se encuentra la tarjeta.
+El perfil definido en `REVIEWER` usa `TRELLO_MEMBER`. Cada revisor adicional en `PILOT_USERS` requiere su propio `trelloId`, correspondiente al identificador de su cuenta en el tablero privado. Mantén nombres e identificadores únicos. Dar de alta un perfil en el piloto no invita a la persona al tablero.
+
+La lista inicial se identifica mediante `TRELLO_LIST`. Mantén las listas **Doing** y **Done** en el tablero. El piloto publicado recibe avisos de Trello y comprueba la tarjeta original antes de aplicar cambios. Tras una rotación del token o un cambio de tablero, vuelve a registrar el aviso desde la dirección principal del piloto con el perfil de coordinación y la acción `connect`. El funcionamiento sin conexión es manual.
+
+La tarjeta incluye el código, la versión, el vencimiento en Caracas, la cantidad de hallazgos y las tareas de revisión. El enlace del servidor local solo funciona en el mismo equipo. Si Trello no confirma la creación, usa **Reintentar sincronización**. Si se detectan varias coincidencias, revisa el código en el tablero y vincula la tarjeta correcta. El botón **Actualizar estado** consulta la lista en la que se encuentra la tarjeta.
 
 Usa únicamente datos públicos de prueba. La demostración no sustituye la gestión institucional de identidades ni la firma digital.

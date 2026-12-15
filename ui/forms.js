@@ -31,7 +31,7 @@ function peopleField(key, title, current) {
   return `<fieldset><legend>${title}</legend>${choices
     .map((p) => {
       const disabled = key === 'reviewer' && data.live && !p.linked
-      return `<label><input type="radio" name="${key}" value="${esc(p.name)}" required ${current === p.name || choices.length === 1 ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${esc(p.name)}${disabled ? ' · Sin vínculo con Trello' : ''}</label>`
+      return `<label><input type="radio" name="${key}" value="${esc(p.name)}" required ${current === p.name || choices.length === 1 ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${esc(key === 'reviewer' ? inboxLabel(p.name) : p.name)}${disabled ? ' · Sin vínculo con Trello' : ''}</label>`
     })
     .join('')}</fieldset>`
 }
@@ -105,7 +105,6 @@ function showForm(a, i) {
       a,
       'Solicitar revisión',
       peopleField('reviewer', 'Revisor') +
-        (data.live ? '<small>El miembro seleccionado recibirá el encargo en Trello.</small>' : '') +
         field('due', 'Vencimiento a las 17:00 de Caracas', '', 'date') +
         field('method', 'Método de investigación') +
         field('limits', 'Limitaciones') +

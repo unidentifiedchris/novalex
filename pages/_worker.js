@@ -60,23 +60,30 @@ function requireEvidence(ctx         ) {
     return response.json()
   }
 }
- async function boardInfo(env     ) {
+ async function boardInfo(env     , reviewers                     , team       ) {
   const board = await boardClient(env)(
     'boards/' +
       env.TRELLO_BOARD +
-      '?fields=name,url,prefs&lists=open&list_fields=name&members=all&member_fields=fullName',
+      '?fields=name,url,prefs&cards=open&card_fields=idList,due,dueComplete,idMembers&lists=open&list_fields=name',
   )
-  if (!board.prefs || !board.lists || !board.members)
-    throw Error('Trello no incluyó ' + ['prefs', 'lists', 'members'].filter((k) => !board[k]).join(', '))
+  if (!board.prefs || !board.lists || !board.cards)
+    throw Error('Trello no incluyó ' + ['prefs', 'lists', 'cards'].filter((k) => !board[k]).join(', '))
+  const inboxes = team.filter((p) => p.role === 'reviewer').map((p) => reviewers.get(p.name))
   return {
     name: board.name,
     url: board.url,
     private: board.prefs.permissionLevel === 'private',
-    lists: board.lists.map((l     ) => ({ name: l.name, initial: l.id === env.TRELLO_LIST })),
-    members: board.members.map((m     ) => ({
-      id: m.id,
-      name: m.fullName,
-      defaultReviewer: m.id === env.TRELLO_MEMBER,
+    lists: board.lists.map((l     ) => ({
+      name: l.name,
+      initial: l.id === env.TRELLO_LIST,
+      cards: board.cards
+        .filter((c     ) => c.idList === l.id)
+        .map((c     ) => ({
+          id: c.id,
+          due: c.due,
+          complete: c.dueComplete,
+          inbox: c.idMembers.length === 1 ? inboxes.indexOf(c.idMembers[0]) + 1 : 0,
+        })),
     })),
   }
 }
@@ -482,7 +489,7 @@ const now = () => new Date().toISOString()
     }
     if (a === 'board') {
       check(live && role === 'coordinator')
-      return send(await boardInfo(env))
+      return send(await boardInfo(env, mapped, team))
     }
     const field = (k        ) => {
       const x = b[k]

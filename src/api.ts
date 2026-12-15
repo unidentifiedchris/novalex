@@ -72,7 +72,7 @@ export async function api(req: Request, env: any, user: any) {
     }
     if (a === 'board') {
       check(live && role === 'coordinator')
-      return send(await boardInfo(env))
+      return send(await boardInfo(env, mapped, team))
     }
     const field = (k: string) => {
       const x = b[k]

@@ -13,7 +13,12 @@ let data,
   profile,
   screen = 'profiles'
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
-const roles = { author: 'Investigador', coordinator: 'Coordinador', reviewer: 'Revisor', approver: 'Responsable' }
+const roles = {
+  author: 'Investigador',
+  coordinator: 'Coordinador',
+  reviewer: 'Revisor',
+  approver: 'Responsable',
+}
 const duties = {
   author: 'Registra fuentes, hallazgos y correcciones.',
   coordinator: 'Asigna la revisión y coordina el seguimiento.',
@@ -50,7 +55,8 @@ const src = (f) => s.sources.find((x) => x.id === f.source)
 function permission(who, state) {
   if (role === who && s) {
     const assigned = who === 'reviewer' ? v?.reviewer : s[who]
-    if (assigned && data.user.name !== assigned) return 'Asignado a ' + assigned + '.'
+    if (assigned && data.user.name !== assigned)
+      return who === 'reviewer' ? 'Asignación · ' + inboxLabel(assigned) : 'Asignado a ' + assigned + '.'
     if (who === 'author' && state === 'draft' && v?.ready) return 'Enviado a coordinación.'
   }
   return role !== who

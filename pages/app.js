@@ -44,7 +44,12 @@ let data,
   profile,
   screen = 'profiles'
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
-const roles = { author: 'Investigador', coordinator: 'Coordinador', reviewer: 'Revisor', approver: 'Responsable' }
+const roles = {
+  author: 'Investigador',
+  coordinator: 'Coordinador',
+  reviewer: 'Revisor',
+  approver: 'Responsable',
+}
 const duties = {
   author: 'Registra fuentes, hallazgos y correcciones.',
   coordinator: 'Asigna la revisión y coordina el seguimiento.',
@@ -81,7 +86,8 @@ const src = (f) => s.sources.find((x) => x.id === f.source)
 function permission(who, state) {
   if (role === who && s) {
     const assigned = who === 'reviewer' ? v?.reviewer : s[who]
-    if (assigned && data.user.name !== assigned) return 'Asignado a ' + assigned + '.'
+    if (assigned && data.user.name !== assigned)
+      return who === 'reviewer' ? 'Asignación · ' + inboxLabel(assigned) : 'Asignado a ' + assigned + '.'
     if (who === 'author' && state === 'draft' && v?.ready) return 'Enviado a coordinación.'
   }
   return role !== who
@@ -108,6 +114,105 @@ async function call(body, selected = profile) {
   const x = await r.json()
   if (!r.ok) throw Error(x.error)
   return x
+}
+
+function listTitle(list) {
+  return (
+    new Map([
+      ['To Do', 'Por iniciar'],
+      ['Doing', 'En curso'],
+      ['Done', 'Finalizadas'],
+    ]).get(list) || list
+  )
+}
+function inboxLabel(name) {
+  const reviewers = data.people.filter((p) => p.role === 'reviewer')
+  const index = reviewers.findIndex((p) => p.name === name)
+  if (index === -1) return 'Sin asignación vigente'
+  return reviewers.length > 1 ? 'Bandeja ' + (index + 1) : 'Revisor'
+}
+function cardStatus(version) {
+  if (version.syncError || version.assignmentConflict) return 'Requiere atención'
+  if (version.outbound) return 'Envío pendiente'
+  if (!version.card) return 'Sin vincular'
+  if (version.sync === 'Done') return 'Finalizada en Trello'
+  if (version.sync === 'Vínculo manual') return 'Vinculada'
+  return listTitle(version.sync)
+}
+function boardItem(study, card, list) {
+  const current = study.versions.at(-1)
+  const pending = current.state === 'review'
+  const deadline =
+    card.due && !card.complete
+      ? `<small class="${Date.parse(card.due) < Date.now() ? 'overdue' : ''}">Vence el ${date(card.due)}</small>`
+      : ''
+  const inbox = card.inbox ? 'Bandeja ' + card.inbox : 'Revisar asignación'
+  const status = pending
+    ? card.complete || list === 'Done'
+      ? 'Falta la decisión en NovaLex'
+      : inbox
+    : states[current.state]
+  return `<article class="boardItem">
+    <small>OBS-${esc(study.id.slice(0, 8).toUpperCase())} · V${study.versions.length}</small>
+    <button data-k="boardStudy:${esc(study.id)}">${esc(study.title)}</button>
+    <small>${esc(status)}</small>${deadline}
+    ${anchor(current.card, 'Abrir tarjeta')}
+  </article>`
+}
+async function openBoard() {
+  const [info, fresh] = await Promise.all([call({ action: 'board' }), call()])
+  const studies = new Map(
+    fresh.studies.filter((x) => x.versions.at(-1).cardId).map((x) => [x.versions.at(-1).cardId, x]),
+  )
+  const columns = info.lists.map((list) => {
+    const linked = list.cards.filter((card) => studies.has(card.id))
+    const items = linked.map((card) => boardItem(studies.get(card.id), card, list.name)).join('')
+    return `<section><div class="row between"><b>${esc(listTitle(list.name))}</b>${tag(linked.length)}</div>
+    ${items || '<small>Sin tarjetas vinculadas</small>'}</section>`
+  })
+  data = fresh
+  if (s) s = data.studies.find((x) => x.id === s.id)
+  render()
+  modal.innerHTML = `<div class="row between"><h2 id="dialogTitle">Revisiones en Trello</h2>${sec('cancel', 'Cerrar')}</div>
+    <div class="row between"><span>Versión actual de cada estudio</span>${anchor(info.url, 'Abrir tablero')}</div>
+    ${info.private ? '' : '<p class="warning">Revisa la privacidad del tablero.</p>'}
+    <div class="boardGrid">${columns.join('')}</div>
+    <small>La lista indica el avance en Trello. La decisión se registra en NovaLex.</small>`
+  modal.showModal()
+}
+function trelloPanel(why, manage) {
+  if (!v.code)
+    return `<p>${data.live ? 'Trello recibirá el encargo, el plazo y el enlace al estudio.' : 'Después de solicitar la revisión, crea la tarjeta en Trello y vincúlala aquí.'}</p>`
+  const active = v.state === 'review'
+  const controls = []
+  const instructions = !manage
+    ? 'Coordinación debe vincular la tarjeta.'
+    : data.live
+      ? 'Vincula la tarjeta existente.'
+      : 'Copia los datos en Trello y vincula la tarjeta con su enlace.'
+  if (v.card) controls.push(anchor(v.card, 'Abrir tarjeta'))
+  if (v.cardId && active && data.live && !v.outbound) {
+    controls.push(sec('refresh', 'Actualizar estado'))
+    if (!why && v.sync === 'To Do') controls.push(sec('start', 'Iniciar revisión en Trello'))
+  }
+  if (v.outbound && manage) controls.push(btn('retry', 'Reintentar sincronización'))
+  if (!v.card && active && !data.live) {
+    controls.push(
+      anchor('https://trello.com', 'Abrir Trello'),
+      sec('card', 'Copiar datos de tarjeta', !manage ? 'Solo para coordinación.' : ''),
+    )
+  }
+  if (!v.card && active)
+    controls.push(sec('link', 'Vincular tarjeta', manage ? '' : 'Solo para coordinación.'))
+  const warning =
+    v.syncError ||
+    (active && (v.externalDone || v.sync === 'Done') ? 'Falta registrar la decisión en NovaLex.' : '')
+  return `<section class="tracking">
+    <div class="row between"><b>Trello</b>${tag(cardStatus(v))}</div>
+    ${warning ? `<p class="warning">${esc(warning)}</p>` : ''}
+    ${!v.card && active && !v.outbound ? `<small>${instructions}</small>` : ''}
+    <div class="trackActions blocked">${controls.join('')}</div>
+  </section>`
 }
 
 let taskFilter = 'open'
@@ -163,7 +268,7 @@ function myTasks(studies, user, now = Date.now()) {
 function taskRow(t) {
   const { study: x, index, version: v } = t
   const when = t.done ? 'Completada · ' + date(t.done) : t.due ? 'Vence · ' + date(t.due) : 'Sin plazo'
-  return `<button class="studyRow taskRow" data-k="task:${x.id}:${t.tab}"><span><small>${esc(t.label)} · Versión ${index + 1}</small><strong>${esc(x.title)}</strong></span><span>${esc(when)}</span>${v.sync ? tag('Trello · ' + (v.syncError ? 'Revisar' : v.sync)) : ''}<b>→</b></button>`
+  return `<button class="studyRow taskRow" data-k="task:${x.id}:${t.tab}"><span><small>${esc(t.label)} · Versión ${index + 1}</small><strong>${esc(x.title)}</strong></span><span>${esc(when)}</span>${v.code && (v.card || data.live) ? tag(cardStatus(v)) : ''}<b>→</b></button>`
 }
 function taskList() {
   const tasks = myTasks(data.studies, data.user)
@@ -425,20 +530,6 @@ function research() {
  ${v.findings.map((f, i) => finding(f, i, v.state === 'draft' ? sec('finding:' + i, 'Editar hallazgo', why) : '')).join('')}`
 }
 
-function trelloPanel() {
-  if (!v.code)
-    return `<p>${data.live ? 'Al solicitar la revisión se creará una tarjeta en Trello con el código, el plazo y un enlace al estudio.' : 'Después de solicitar la revisión, crea una tarjeta en Trello y vincúlala aquí.'}</p>`
-  const why = permission('coordinator', 'review')
-  const note = v.card
-    ? 'La lista de Trello indica el avance de la tarea. La decisión se registra aquí.'
-    : v.syncError || v.sync === 'Pendiente de confirmación'
-      ? 'Reintenta la sincronización. NovaLex buscará el código antes de crear una tarjeta.'
-      : 'Busca el código en Trello. Si no existe, crea la tarjeta con los datos de abajo y pega su enlace aquí.'
-  return `<section class="tracking"><h3>Trello</h3>
- <p>Asignado a ${esc(v.reviewer)}</p>
- <strong>${esc(v.syncError || v.sync)}${v.synced ? ' · ' + date(v.synced) : ''}</strong><p>${v.card || role === 'coordinator' ? note : 'El coordinador vincula la tarjeta de esta revisión.'}</p>
- <div class="row ${!v.card && why ? 'blocked' : ''}">${v.card ? sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div>${!v.card && why ? `<small>${esc(why)}</small>` : ''}</section>`
-}
 function changes() {
   const old = s.versions[n - 2]
   if (!old?.reason) return ''
@@ -455,7 +546,7 @@ function changes() {
 function review(count) {
   const why = v.assignmentConflict
     ? 'Coordinación debe confirmar el revisor.'
-    : permission('reviewer', 'review') || (data.user.name !== v.reviewer ? 'Asignado a ' + v.reviewer + '.' : '')
+    : permission('reviewer', 'review')
   const submit = btn(
     'submit',
     'Solicitar revisión',
@@ -486,22 +577,18 @@ function review(count) {
           : decision
         : sec('tab:3', 'Ver informe →')
   const manage = role === 'coordinator' && data.user.name === s.coordinator
-  const support = v.outbound
-    ? btn('retry', 'Reintentar sincronización', '', manage ? '' : 'Solo para coordinación.')
-    : v.state === 'review' && manage
-      ? sec('assign', 'Cambiar revisor o plazo')
-      : ''
-  const tracking = v.code ? trelloPanel() : ''
+  const support =
+    !v.outbound && v.state === 'review' && manage ? sec('assign', 'Cambiar revisor o plazo') : ''
+  const tracking = v.code ? trelloPanel(why, manage) : ''
   return `<div class="workspace"><section><h2>Hallazgos (${v.findings.length})</h2>${changes()}
  ${v.findings.map((f, i) => finding(f, i, !why ? `<div class="row between">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>` : '')).join('') || '<p>El investigador debe registrar un hallazgo para iniciar la revisión.</p>'}
- ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
- ${v.due ? `<p>${esc(v.reviewer)}<br>${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + date(v.dueAt || v.due + 'T17:00:00-04:00')}</p>` : ''}
- ${data.live && !why && v.card && v.sync === 'To Do' && !v.outbound ? sec('start', 'Iniciar revisión en Trello') : ''}
- ${v.card ? anchor(v.card, 'Abrir tarjeta de Trello') : ''}
+ </section><aside><h3>Revisión · Versión ${n}</h3>
+ ${v.due ? `<p>${v.assignmentConflict ? 'Asignación pendiente' : inboxLabel(v.reviewer)}<br>${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + date(v.dueAt || v.due + 'T17:00:00-04:00')}</p>` : ''}
+ ${tracking}
  <progress max="${v.findings.length || 1}" value="${count}"></progress>
  <small>${count} de ${v.findings.length} ${v.findings.length === 1 ? 'hallazgo cotejado' : 'hallazgos cotejados'}</small>
  ${missing ? `<p class="warning">Vigencia sin documentar · ${missing} ${missing === 1 ? 'hallazgo' : 'hallazgos'}</p>` : ''}
- ${v.syncError ? `<p class="warning">${esc(v.syncError)}</p>` : ''}${support}${v.outbound ? '' : actions}</aside></div>`
+ ${support}${v.outbound ? '' : actions}</aside></div>`
 }
 function compareVersions() {
   const prior = s.versions[n - 2]
@@ -609,7 +696,7 @@ function peopleField(key, title, current) {
   return `<fieldset><legend>${title}</legend>${choices
     .map((p) => {
       const disabled = key === 'reviewer' && data.live && !p.linked
-      return `<label><input type="radio" name="${key}" value="${esc(p.name)}" required ${current === p.name || choices.length === 1 ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${esc(p.name)}${disabled ? ' · Sin vínculo con Trello' : ''}</label>`
+      return `<label><input type="radio" name="${key}" value="${esc(p.name)}" required ${current === p.name || choices.length === 1 ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${esc(key === 'reviewer' ? inboxLabel(p.name) : p.name)}${disabled ? ' · Sin vínculo con Trello' : ''}</label>`
     })
     .join('')}</fieldset>`
 }
@@ -683,7 +770,6 @@ function showForm(a, i) {
       a,
       'Solicitar revisión',
       peopleField('reviewer', 'Revisor') +
-        (data.live ? '<small>El miembro seleccionado recibirá el encargo en Trello.</small>' : '') +
         field('due', 'Vencimiento a las 17:00 de Caracas', '', 'date') +
         field('method', 'Método de investigación') +
         field('limits', 'Limitaciones') +
@@ -798,12 +884,13 @@ document.onclick = (e) => {
   }
   if (a === 'home') return navigate()
   if (a === 'reload') return run(enter)
-  if (a === 'board')
-    return run(async () => {
-      const info = await call({ action: 'board' })
-      modal.innerHTML = `<h2 id="dialogTitle">Tablero de Trello</h2><p>${anchor(info.url, info.name)}</p><p>${info.private ? 'Privado' : 'Revisa la privacidad del tablero'} · ${info.lists.map((l) => esc(l.name)).join(' → ')}</p>${sec('cancel', 'Cerrar')}`
-      modal.showModal()
-    })
+  if (a === 'board') return run(openBoard)
+  if (a === 'boardStudy') {
+    modal.close()
+    navigate(i)
+    tab = 2
+    return render()
+  }
   if (a === 'filter') {
     taskFilter = i
     return render()

@@ -51,7 +51,7 @@ function myTasks(studies, user, now = Date.now()) {
 function taskRow(t) {
   const { study: x, index, version: v } = t
   const when = t.done ? 'Completada · ' + date(t.done) : t.due ? 'Vence · ' + date(t.due) : 'Sin plazo'
-  return `<button class="studyRow taskRow" data-k="task:${x.id}:${t.tab}"><span><small>${esc(t.label)} · Versión ${index + 1}</small><strong>${esc(x.title)}</strong></span><span>${esc(when)}</span>${v.sync ? tag('Trello · ' + (v.syncError ? 'Revisar' : v.sync)) : ''}<b>→</b></button>`
+  return `<button class="studyRow taskRow" data-k="task:${x.id}:${t.tab}"><span><small>${esc(t.label)} · Versión ${index + 1}</small><strong>${esc(x.title)}</strong></span><span>${esc(when)}</span>${v.code && (v.card || data.live) ? tag(cardStatus(v)) : ''}<b>→</b></button>`
 }
 function taskList() {
   const tasks = myTasks(data.studies, data.user)

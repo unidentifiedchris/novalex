@@ -1,17 +1,3 @@
-function trelloPanel() {
-  if (!v.code)
-    return `<p>${data.live ? 'Al solicitar la revisión se creará una tarjeta en Trello con el código, el plazo y un enlace al estudio.' : 'Después de solicitar la revisión, crea una tarjeta en Trello y vincúlala aquí.'}</p>`
-  const why = permission('coordinator', 'review')
-  const note = v.card
-    ? 'La lista de Trello indica el avance de la tarea. La decisión se registra aquí.'
-    : v.syncError || v.sync === 'Pendiente de confirmación'
-      ? 'Reintenta la sincronización. NovaLex buscará el código antes de crear una tarjeta.'
-      : 'Busca el código en Trello. Si no existe, crea la tarjeta con los datos de abajo y pega su enlace aquí.'
-  return `<section class="tracking"><h3>Trello</h3>
- <p>Asignado a ${esc(v.reviewer)}</p>
- <strong>${esc(v.syncError || v.sync)}${v.synced ? ' · ' + date(v.synced) : ''}</strong><p>${v.card || role === 'coordinator' ? note : 'El coordinador vincula la tarjeta de esta revisión.'}</p>
- <div class="row ${!v.card && why ? 'blocked' : ''}">${v.card ? sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div>${!v.card && why ? `<small>${esc(why)}</small>` : ''}</section>`
-}
 function changes() {
   const old = s.versions[n - 2]
   if (!old?.reason) return ''
@@ -28,7 +14,7 @@ function changes() {
 function review(count) {
   const why = v.assignmentConflict
     ? 'Coordinación debe confirmar el revisor.'
-    : permission('reviewer', 'review') || (data.user.name !== v.reviewer ? 'Asignado a ' + v.reviewer + '.' : '')
+    : permission('reviewer', 'review')
   const submit = btn(
     'submit',
     'Solicitar revisión',
@@ -59,22 +45,18 @@ function review(count) {
           : decision
         : sec('tab:3', 'Ver informe →')
   const manage = role === 'coordinator' && data.user.name === s.coordinator
-  const support = v.outbound
-    ? btn('retry', 'Reintentar sincronización', '', manage ? '' : 'Solo para coordinación.')
-    : v.state === 'review' && manage
-      ? sec('assign', 'Cambiar revisor o plazo')
-      : ''
-  const tracking = v.code ? trelloPanel() : ''
+  const support =
+    !v.outbound && v.state === 'review' && manage ? sec('assign', 'Cambiar revisor o plazo') : ''
+  const tracking = v.code ? trelloPanel(why, manage) : ''
   return `<div class="workspace"><section><h2>Hallazgos (${v.findings.length})</h2>${changes()}
  ${v.findings.map((f, i) => finding(f, i, !why ? `<div class="row between">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>` : '')).join('') || '<p>El investigador debe registrar un hallazgo para iniciar la revisión.</p>'}
- ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
- ${v.due ? `<p>${esc(v.reviewer)}<br>${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + date(v.dueAt || v.due + 'T17:00:00-04:00')}</p>` : ''}
- ${data.live && !why && v.card && v.sync === 'To Do' && !v.outbound ? sec('start', 'Iniciar revisión en Trello') : ''}
- ${v.card ? anchor(v.card, 'Abrir tarjeta de Trello') : ''}
+ </section><aside><h3>Revisión · Versión ${n}</h3>
+ ${v.due ? `<p>${v.assignmentConflict ? 'Asignación pendiente' : inboxLabel(v.reviewer)}<br>${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + date(v.dueAt || v.due + 'T17:00:00-04:00')}</p>` : ''}
+ ${tracking}
  <progress max="${v.findings.length || 1}" value="${count}"></progress>
  <small>${count} de ${v.findings.length} ${v.findings.length === 1 ? 'hallazgo cotejado' : 'hallazgos cotejados'}</small>
  ${missing ? `<p class="warning">Vigencia sin documentar · ${missing} ${missing === 1 ? 'hallazgo' : 'hallazgos'}</p>` : ''}
- ${v.syncError ? `<p class="warning">${esc(v.syncError)}</p>` : ''}${support}${v.outbound ? '' : actions}</aside></div>`
+ ${support}${v.outbound ? '' : actions}</aside></div>`
 }
 function compareVersions() {
   const prior = s.versions[n - 2]

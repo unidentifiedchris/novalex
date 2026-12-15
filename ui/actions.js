@@ -82,12 +82,13 @@ document.onclick = (e) => {
   }
   if (a === 'home') return navigate()
   if (a === 'reload') return run(enter)
-  if (a === 'board')
-    return run(async () => {
-      const info = await call({ action: 'board' })
-      modal.innerHTML = `<h2 id="dialogTitle">Tablero de Trello</h2><p>${anchor(info.url, info.name)}</p><p>${info.private ? 'Privado' : 'Revisa la privacidad del tablero'} · ${info.lists.map((l) => esc(l.name)).join(' → ')}</p>${sec('cancel', 'Cerrar')}`
-      modal.showModal()
-    })
+  if (a === 'board') return run(openBoard)
+  if (a === 'boardStudy') {
+    modal.close()
+    navigate(i)
+    tab = 2
+    return render()
+  }
   if (a === 'filter') {
     taskFilter = i
     return render()

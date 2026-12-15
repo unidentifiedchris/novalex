@@ -117,7 +117,12 @@ test('PT-01 y PT-03 · recuperar envío, reasignar por tarjeta y completar sin d
       env,
       profiles,
     )
-  Object.assign(card, { idMembers: ['e'], due: '2026-12-23T01:00:00.000Z', idList: 'done', dueComplete: true })
+  Object.assign(card, {
+    idMembers: ['e'],
+    due: '2026-12-23T01:00:00.000Z',
+    idList: 'done',
+    dueComplete: true,
+  })
   assert.equal((await event()).status, 204)
   const read = () => JSON.parse((db.prepare('select body from dossiers').get() as any).body)
   s = read()
@@ -171,4 +176,29 @@ test('El receptor exige la ruta de verificación y responde al alta', async () =
     ).status,
     200,
   )
+})
+
+test('El tablero agrupa las tarjetas por lista e identifica la bandeja sin mostrar nombres', async (t) => {
+  const { boardInfo } = await import('../src/board.ts')
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      ...board,
+      cards: [
+        { id: 'a', idList: 'doing', idMembers: ['m'], due: '2026-01-01', dueComplete: false },
+        { id: 'b', idList: 'done', idMembers: ['e', 'm'], dueComplete: true },
+      ],
+    }),
+  )
+  const info = await boardInfo(
+    settings,
+    new Map([
+      ['Eva', 'e'],
+      ['Max', 'm'],
+    ]),
+    profiles,
+  )
+  assert.deepEqual(info.lists[0].cards, [])
+  assert.equal(info.lists[1].cards[0].inbox, 2)
+  assert.equal(info.lists[2].cards[0].inbox, 0)
+  assert.doesNotMatch(JSON.stringify(info), /Eva|Max/)
 })

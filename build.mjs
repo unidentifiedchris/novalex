@@ -22,6 +22,7 @@ const script =
   '\n' +
   [
     'common',
+    'trello',
     'tasks',
     'menu',
     'sidebar',

@@ -28,12 +28,16 @@ En **Revisión**, el investigador pulsa **Enviar a coordinación** cuando termin
 4. **Revisor.** Abre los originales y coteja todas las citas de cada hallazgo. Si la conclusión carece de fundamento, pulsa **Objetar este hallazgo** y explica el motivo. Si todo está conforme, acepta las conclusiones. Mover la tarjeta de Trello no cambia esta decisión.
 5. **Responsable.** Lee la vista previa en **Informe**. Autoriza la emisión y pulsa **Imprimir / Guardar PDF**. La autorización queda registrada en el estudio.
 
+## ¿Cómo consulto el tablero?
+
+Como coordinador, pulsa **Tablero de Trello**. Verás las tarjetas abiertas de la versión actual de cada estudio en su lista correspondiente. Pulsa el título para revisar el estudio o **Abrir tarjeta** para ir a Trello. La bandeja numerada corresponde a la que el revisor ve en **Mis tareas**.
+
 ## ¿Cómo compruebo la sincronización?
 
-1. Abre una revisión activa en el piloto compartido. Despliega **Trello** y abre la tarjeta.
+1. Abre una revisión activa en el piloto compartido. Pulsa **Abrir tarjeta** en el panel de revisión.
 2. Cambia la fecha límite o mueve la tarjeta a otra lista en el tablero. La pantalla de NovaLex se actualiza cada 30 segundos mientras esté visible y no haya un formulario abierto. Puedes pulsar **Actualizar estado** para hacer la consulta de inmediato.
 3. Para reasignar desde Trello, deja un solo miembro vinculado a un perfil revisor. Si quedan varios o ninguno, coordinación deberá resolver el conflicto. La reasignación real puede notificar a la cuenta seleccionada.
-4. Desde NovaLex, inicia la revisión para mover la tarjeta a **Doing**. Aceptar o devolver la versión cierra ese encargo en **Done**. Una nueva versión recibe otra tarjeta. La autorización se registra únicamente en el portal.
+4. Desde NovaLex, inicia la revisión para mover la tarjeta a **Doing**. Aceptar o devolver la versión cierra ese encargo en **Done**. Una nueva versión recibe otra tarjeta. La autorización se registra en NovaLex y actualiza el título de la tarjeta.
 5. Si se interrumpe el envío, entra como coordinador y abre **Resolver sincronización**. Pulsa **Reintentar sincronización**. El sistema busca la referencia única antes de volver a crear una tarjeta.
 
 ## ¿Por qué aparece otra versión?

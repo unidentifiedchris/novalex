@@ -561,9 +561,7 @@ legend {
     padding: 3px 9px;
     font-size: 14px;
   }
-  .tracking {
-    margin-top: 24px;
-  }
+
   .warning {
     display: block;
     color: #824719;
@@ -654,15 +652,86 @@ nav button[data-k='filter:late'].active {
   font-size: 14px;
   padding: 9px 12px;
 }
-.tracking {
-  border-top: 1px solid var(--line);
-  padding: 6px 0;
+dialog:has(.boardGrid) {
+  width: min(1060px, 94%);
+  padding: 32px;
 }
-.tracking p {
-  margin: 6px 0;
+.boardGrid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(242px, 1fr);
+  gap: 16px;
+  overflow-x: auto;
+  margin: 24px 0 16px;
+}
+.boardGrid section {
+  border-radius: 10px;
+  background: #eef2ef;
+  border-top: 3px solid #9ab8b1;
+  padding: 16px;
+}
+.boardGrid section:nth-child(2) {
+  border-color: #bc995a;
+}
+.boardGrid section:nth-child(3) {
+  border-color: var(--pine);
+}
+.boardGrid section > .row {
+  margin-bottom: 14px;
+}
+.boardItem {
+  padding: 16px;
+  margin: 10px 0 0;
+}
+.boardItem button {
+  display: block;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font:
+    21px/1.25 Georgia,
+    serif;
+  margin: 8px 0 12px;
+}
+.boardItem button:not(:disabled):hover {
+  background: transparent;
+  color: var(--pine);
+  text-decoration: underline;
+  transform: none;
+}
+.boardItem a {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 14px;
+}
+.overdue {
+  color: #944818;
+}
+.tracking {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 14px;
+  margin: 14px 0;
 }
 .tracking .row {
-  margin-top: 12px;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.trackActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 14px;
+}
+.trackActions .control {
+  margin-top: 0;
+}
+.trackActions button {
+  font-size: 13px;
+  padding: 7px 9px;
 }
 .steps + .control {
   width: fit-content;

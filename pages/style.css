@@ -629,3 +629,23 @@ legend {
     border-top: 1px solid var(--line);
   }
 }
+.taskRow {
+  padding: 18px 20px;
+}
+.taskRow strong {
+  margin-top: 4px;
+}
+.taskRow small {
+  font-weight: 600;
+  color: var(--pine);
+}
+.allStudies {
+  margin: 36px 0 20px;
+}
+.allStudies summary {
+  margin-bottom: 14px;
+}
+nav button[data-k='filter:late'].active {
+  border-bottom-color: #a45622;
+  color: #944818;
+}

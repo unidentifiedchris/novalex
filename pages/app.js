@@ -6,7 +6,7 @@ function reviewCard(study     , version     , origin        ) {
     desc: [
       '## Revisión de estudio jurídico',
       `**Referencia** · ${version.code}  `,
-      `**Vencimiento** · ${version.due.split('-').reverse().join('/')} a las 17:00 (Caracas)  `,
+      'El responsable y el plazo vigentes figuran en la tarjeta.',
       `**Alcance** · ${count} ${count === 1 ? 'hallazgo' : 'hallazgos'}`,
       '',
       '### Tareas del revisor',
@@ -70,12 +70,18 @@ const notify = (t) => {
   timer = setTimeout(() => ($('#notice').textContent = ''), 4000)
 }
 const src = (f) => s.sources.find((x) => x.id === f.source)
-const permission = (who, state) =>
-  role !== who
+function permission(who, state) {
+  if (role === who && s) {
+    const assigned = who === 'reviewer' ? v?.reviewer : s[who]
+    if (assigned && data.user.name !== assigned) return 'Asignado a ' + assigned + '.'
+    if (who === 'author' && state === 'draft' && v?.ready) return 'Enviado a coordinación.'
+  }
+  return role !== who
     ? 'Solo para el perfil ' + roles[who] + '.'
     : state && v.state !== state
       ? 'Disponible en «' + states[state] + '».'
       : ''
+}
 const brand =
   '<div class="brand"><strong>NovaLex</strong><span>Sistema Legal Tech de Investigación Jurídica</span></div>'
 async function call(body) {
@@ -96,6 +102,72 @@ async function call(body) {
   return x
 }
 
+let taskFilter = 'open'
+function myTasks(studies, user, now = Date.now()) {
+  const tasks = []
+  for (const study of studies) {
+    const active = study.versions.at(-1)
+    for (const [index, version] of study.versions.entries()) {
+      const current = version === active
+      function add(role, person, label, tab, done, due) {
+        if (user.role !== role || user.name !== person) return
+        const group = done ? 'done' : due && Date.parse(due) < now ? 'late' : 'open'
+        tasks.push({ study, version, index, tab: current ? tab : 4, group, label, due, done })
+      }
+      const deadline = version.dueAt || (version.due ? version.due + 'T17:00:00-04:00' : null)
+      const prepared = version.ready || version.sent
+      if (prepared || (current && version.state === 'draft'))
+        add(
+          'author',
+          study.author,
+          index ? 'Corregir hallazgos' : 'Preparar estudio',
+          version.findings.length ? 1 : 0,
+          prepared,
+        )
+      if (version.sent || (current && version.ready))
+        add('coordinator', version.coordinator || study.coordinator, 'Asignar revisión', 2, version.sent)
+      if (current && version.syncError) add('coordinator', study.coordinator, 'Resolver sincronización', 2)
+      if (current && version.state === 'review' && !version.card && !version.syncError)
+        add('coordinator', study.coordinator, 'Vincular tarjeta', 2, null, deadline)
+      if (version.sent)
+        add(
+          'reviewer',
+          version.reviewer,
+          version.reason
+            ? 'Devuelto con observaciones'
+            : version.decided
+              ? 'Revisión aceptada'
+              : 'Revisar citas y conclusiones',
+          2,
+          version.decided,
+          deadline,
+        )
+      if (version.reason) add('author', study.author, 'Atender devolución', 0, study.versions[index + 1]?.created)
+      if (['accepted', 'authorized'].includes(version.state))
+        add('approver', version.by || study.approver, 'Autorizar informe', 3, version.authorized)
+    }
+  }
+  return tasks.sort((a, b) =>
+    a.done && b.done ? b.done.localeCompare(a.done) : (a.due || 'z').localeCompare(b.due || 'z'),
+  )
+}
+function taskRow(t) {
+  const { study: x, index, version: v } = t
+  const when = t.done ? 'Completada · ' + date(t.done) : t.due ? 'Vence · ' + date(t.due) : 'Sin plazo'
+  return `<button class="studyRow taskRow" data-k="task:${x.id}:${t.tab}"><span><small>${esc(t.label)} · Versión ${index + 1}</small><strong>${esc(x.title)}</strong></span><span>${esc(when)}</span>${v.sync ? tag('Trello · ' + (v.syncError ? 'Revisar' : v.sync)) : ''}<b>→</b></button>`
+}
+function taskList() {
+  const tasks = myTasks(data.studies, data.user)
+  const tabs = [
+    ['open', 'Pendientes'],
+    ['late', 'Vencidas'],
+    ['done', 'Completadas'],
+  ]
+  const selected = tasks.filter((t) => t.group === taskFilter)
+  return `<nav aria-label="Filtrar mis tareas">${tabs.map(([id, title]) => btn('filter:' + id, title + ' (' + tasks.filter((t) => t.group === id).length + ')', taskFilter === id ? 'active' : '')).join('')}</nav>
+ ${selected.map(taskRow).join('') || '<p class="empty">No tienes tareas en esta sección.</p>'}`
+}
+
 function profiles() {
   const notes = {
     shared: 'Perfiles de demostración con nombres ficticios. El equipo comparte los estudios.',
@@ -106,47 +178,25 @@ function profiles() {
   return `<section class="intro"><h1>¿Qué función vas a desempeñar?</h1><p>${notes[directory.mode]}</p></section>
  <div class="profiles">${directory.profiles.map(({ name, role }, i) => `<button class="person" data-k="user:${i}"><strong>${roles[role]}</strong>${name !== roles[role] ? `<span class="profileName">${esc(name)}</span>` : ''}<span>${duties[role]}</span><b>Entrar como ${roles[role].toLowerCase()} →</b></button>`).join('')}</div>`
 }
-function needsAction(current, user) {
-  switch (user.role) {
-    case 'author':
-      return current.state === 'draft' || current.state === 'returned'
-    case 'coordinator':
-      return (
-        (current.state === 'draft' && current.findings.length > 0) || (current.state === 'review' && !current.card)
-      )
-    case 'reviewer':
-      return current.state === 'review' && current.reviewer === user.name
-    case 'approver':
-      return current.state === 'accepted'
-  }
-}
 function studyRow(x) {
   const current = x.versions.at(-1)
-  return `<button class="studyRow" data-k="open:${x.id}"><span><strong>${esc(x.title)}</strong><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))} · Versión ${x.versions.length}</small></span>${current.state === 'review' && current.due ? `<span>Vence el ${esc(day(current.due))}</span>` : ''}${tag(states[current.state])}<b>→</b></button>`
+  return `<button class="studyRow" data-k="open:${x.id}"><span><strong>${esc(x.title)}</strong><small>EST-${x.id.slice(0, 8)} · Corte al ${esc(day(x.date))} · Versión ${x.versions.length}</small></span>${current.state === 'review' && current.due ? `<span>Vence el ${esc(day(current.due))}</span>` : ''}${tag(current.ready && current.state === 'draft' ? 'En coordinación' : states[current.state])}<b>→</b></button>`
 }
 function menu() {
-  const headings = {
-    author: 'En preparación o corrección',
-    coordinator: 'Pendientes de coordinación',
-    reviewer: 'Pendientes de mi revisión',
-    approver: 'Pendientes de mi autorización',
-  }
-  const pending = [],
-    others = []
-  for (const x of data.studies) (needsAction(x.versions.at(-1), data.user) ? pending : others).push(x)
   const create =
     btn('create', '＋ Nuevo estudio', '', permission('author')) +
     sec('example', 'Abrir ejemplo', permission('author'))
-  return `<div class="row between"><h1>Estudios jurídicos</h1><div class="row">${role === 'author' ? create : ''}${sec('reload', 'Actualizar')}</div></div>
- <h2>${headings[role]} (${pending.length})</h2>${pending.map(studyRow).join('') || '<p class="empty">Estás al día. No hay estudios pendientes para tu perfil.</p>'}
- ${others.length ? `<h2>Otros estudios del colegio (${others.length})</h2>${others.map(studyRow).join('')}` : ''}
+  return `<div class="row between"><h1>Mis tareas</h1><div class="row">${role === 'author' ? create : ''}${sec('reload', 'Actualizar')}</div></div>
+ ${taskList()}
+ <details class="allStudies"><summary>Estudios del colegio (${data.studies.length})</summary>${data.studies.map(studyRow).join('')}</details>
+ ${role === 'coordinator' && data.live ? sec('board', 'Consultar tablero de Trello') : ''}
  ${role !== 'author' ? restricted('Creación de estudios · Investigador', create) : ''}`
 }
 
 function render() {
   v = s?.versions.at(-1)
   n = s?.versions.length
-  root.innerHTML = `<header><div class="wrap">${brand}${data ? `<div class="row">${sec('home', 'Menú principal')}<span>${esc(data.user.name)}${data.user.name !== roles[role] ? ' · ' + roles[role] : ''}</span>${sec('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario')}</div>` : ''}</div></header>
+  root.innerHTML = `<header><div class="wrap">${brand}${data ? `<div class="row">${sec('home', 'Mis tareas')}<span>${esc(data.user.name)}${data.user.name !== roles[role] ? ' · ' + roles[role] : ''}</span>${sec('switch', directory.mode === 'access' ? 'Volver al acceso' : 'Cambiar usuario')}</div>` : ''}</div></header>
  <main class="wrap">${screen === 'profiles' ? profiles() : screen === 'home' ? menu() : screen === 'missing' ? '<h1>Estudio no disponible</h1><p>Verifica el enlace o vuelve al menú principal.</p>' : study()}</main>`
 }
 function route() {
@@ -155,7 +205,9 @@ function route() {
   screen = !id ? 'home' : s ? 'study' : 'missing'
   const current = s?.versions.at(-1)
   tab =
-    current?.state === 'review' || (role === 'coordinator' && current?.state === 'draft')
+    current?.state === 'review' ||
+    (current?.ready && current?.state === 'draft') ||
+    (role === 'coordinator' && current?.state === 'draft')
       ? 2
       : ['accepted', 'authorized'].includes(current?.state)
         ? 3
@@ -185,11 +237,36 @@ async function enter() {
   route()
 }
 
+async function updateTasks() {
+  if (!data || busy || modal.open || document.hidden || !data.live) return
+  const previous = data
+  try {
+    const fresh = await call()
+    if (data !== previous || busy || modal.open) return
+    const changed =
+      fresh.studies.length !== data.studies.length ||
+      fresh.studies.some((x) => !data.studies.some((y) => x.id === y.id && x.rev === y.rev))
+    if (!changed && screen !== 'home') return
+    const expanded = [...root.querySelectorAll('details')].map((d) => d.open)
+    const focus = document.activeElement?.dataset.k
+    data = fresh
+    if (s) s = data.studies.find((x) => x.id === s.id)
+    render()
+    root.querySelectorAll('details').forEach((d, i) => {
+      if (expanded[i]) d.open = true
+    })
+    if (focus) root.querySelector('[data-k="' + focus + '"]')?.focus({ preventScroll: true })
+  } catch {
+    notify('No se pudo actualizar la bandeja. Pulsa Actualizar.')
+  }
+}
+if (typeof window !== 'undefined' && window.setInterval) window.setInterval(updateTasks, 30000)
+
 function study() {
   const count = v.findings.filter((f) => f.checked).length
   const previous = s.versions[n - 2]
   const correction = v.reason || (v.state === 'draft' && previous?.reason)
-  return `<div class="row between"><span class="eyebrow">EST-${s.id.slice(0, 8)} · Versión ${n} · Corte al ${esc(day(s.date))}</span>${tag(states[v.state])}</div>
+  return `<div class="row between"><span class="eyebrow">EST-${s.id.slice(0, 8)} · Versión ${n} · Corte al ${esc(day(s.date))}</span>${tag(v.ready && v.state === 'draft' ? 'En coordinación' : states[v.state])}</div>
  <h1 class="studyTitle">${esc(s.title)}</h1><p class="question">${esc(s.question)}</p>
  ${correction ? `<div class="box"><b>Corrección solicitada</b> · ${esc(correction)}${v.state === 'returned' ? btn('revise', 'Crear versión ' + (n + 1) + ' para corregir', '', permission('author')) : ''}</div>` : ''}
  <nav>${['Fuentes', 'Investigación', 'Revisión', 'Informe', 'Historial'].map((t, i) => btn('tab:' + i, t, i === tab ? 'active' : '')).join('')}</nav>
@@ -278,8 +355,9 @@ function changes() {
   return `<div class="correction"><b>Observación de la versión ${n - 1}</b> · ${esc(old.reason)}<small>${changed.join(' · ') || 'Sin cambios en los hallazgos'} · ${sec('compare', 'Comparar versiones')}</small></div>`
 }
 function review(count) {
-  const why =
-    permission('reviewer', 'review') || (data.user.name !== v.reviewer ? 'Asignado a ' + v.reviewer + '.' : '')
+  const why = v.assignmentConflict
+    ? 'Coordinación debe confirmar el revisor.'
+    : permission('reviewer', 'review') || (data.user.name !== v.reviewer ? 'Asignado a ' + v.reviewer + '.' : '')
   const submit = btn(
     'submit',
     'Solicitar revisión',
@@ -296,23 +374,36 @@ function review(count) {
     ) + sec('return', 'Devolver el estudio', why)
   const actions =
     v.state === 'draft'
-      ? submit
+      ? v.ready
+        ? submit
+        : btn(
+            'ready',
+            'Enviar a coordinación',
+            '',
+            permission('author', 'draft') || (!v.findings.length ? 'Registra un hallazgo.' : ''),
+          )
       : v.state === 'review'
         ? why
           ? restricted('Decisión del revisor', decision)
           : decision
         : sec('tab:3', 'Ver informe →')
+  const manage = role === 'coordinator' && data.user.name === s.coordinator
+  const support = v.outbound
+    ? btn('retry', 'Reintentar sincronización', '', manage ? '' : 'Solo para coordinación.')
+    : v.state === 'review' && manage
+      ? sec('assign', 'Cambiar revisor o plazo')
+      : ''
   const tracking = v.code
     ? `<details class="tracking" ${role === 'coordinator' && v.state === 'review' && !v.card ? 'open' : ''}><summary>Trello · ${esc(v.syncError || v.sync)}</summary>${trelloPanel()}</details>`
     : ''
   return `<div class="workspace"><section><h2>Hallazgos (${v.findings.length})</h2>${changes()}
  ${v.findings.map((f, i) => finding(f, i, !why ? `<div class="row between">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>` : '')).join('') || '<p>El investigador debe registrar un hallazgo para iniciar la revisión.</p>'}
  ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
- ${v.due ? `<p>${esc(v.reviewer)}<br>${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + esc(day(v.due)) + ' a las 17:00'}</p>` : ''}
+ ${v.due ? `<p>${esc(v.reviewer)}<br>${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + date(v.dueAt || v.due + 'T17:00:00-04:00')}</p>` : ''}
  <progress max="${v.findings.length || 1}" value="${count}"></progress>
  <small>${count} de ${v.findings.length} ${v.findings.length === 1 ? 'hallazgo cotejado' : 'hallazgos cotejados'}</small>
  ${missing ? `<p class="warning">Vigencia sin documentar · ${missing} ${missing === 1 ? 'hallazgo' : 'hallazgos'}</p>` : ''}
- ${actions}</aside></div>`
+ ${v.syncError ? `<p class="warning">${esc(v.syncError)}</p>` : ''}${support}${v.outbound ? '' : actions}</aside></div>`
 }
 function compareVersions() {
   const prior = s.versions[n - 2]
@@ -413,6 +504,15 @@ function citation(f = {}, i = '') {
    .join('')}
  ${field('locator' + i, 'Artículo, numeral o página', f.locator)}${field('passage' + i, 'Pasaje literal', f.passage, 'area')}${i ? sec('removeCitation', 'Retirar cita') : ''}</fieldset>`
 }
+function peopleField(key, title, current) {
+  const choices = data.people.filter((p) => p.role === key)
+  return `<fieldset><legend>${title}</legend>${choices
+    .map((p) => {
+      const disabled = key === 'reviewer' && data.live && !p.linked
+      return `<label><input type="radio" name="${key}" value="${esc(p.name)}" required ${current === p.name || choices.length === 1 ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${esc(p.name)}${disabled ? ' · Sin vínculo con Trello' : ''}</label>`
+    })
+    .join('')}</fieldset>`
+}
 function showForm(a, i) {
   const ex = a === 'example'
   if (a === 'create' || ex)
@@ -426,7 +526,9 @@ function showForm(a, i) {
           ex ? '¿Qué actos pueden otorgarse a distancia ante una notaría venezolana?' : '',
           'area',
         ) +
-        field('date', 'Fecha de corte en Caracas', today(), 'date', 'max="' + today() + '"'),
+        field('date', 'Fecha de corte en Caracas', today(), 'date', 'max="' + today() + '"') +
+        peopleField('coordinator', 'Coordinación') +
+        peopleField('approver', 'Responsable de emisión'),
     )
   if (a === 'source')
     return form(
@@ -458,11 +560,30 @@ function showForm(a, i) {
       { finding: f.id },
     )
   }
+  if (a === 'ready')
+    return form(
+      'ready',
+      'Enviar a coordinación',
+      '<p>' +
+        esc(s.coordinator) +
+        ' recibirá la versión ' +
+        n +
+        '. El contenido quedará cerrado para edición hasta que se soliciten correcciones.</p>',
+    )
+  if (a === 'assign')
+    return form(
+      'assign',
+      'Responsable y plazo',
+      peopleField('reviewer', 'Revisor', v.reviewer) +
+        field('due', 'Vencimiento a las 17:00 de Caracas', v.due, 'date') +
+        '<p>Si cambias el revisor, deberá cotejar de nuevo las citas.</p>',
+    )
   if (a === 'submit')
     return form(
       a,
       'Solicitar revisión',
-      field('due', 'Vencimiento', '', 'date') +
+      peopleField('reviewer', 'Revisor') +
+        field('due', 'Vencimiento a las 17:00 de Caracas', '', 'date') +
         field('method', 'Método de investigación') +
         field('limits', 'Limitaciones') +
         '<p>El investigador solo podrá corregir el texto si el revisor solicita cambios.</p>' +
@@ -510,10 +631,11 @@ async function mutate(action, fields = {}) {
   s = x
   data.studies = [s, ...data.studies.filter((z) => z.id !== x.id)]
   if (action === 'create') return navigate(s.id)
+  if (action === 'ready') tab = 2
   if (action === 'revise') tab = 1
   if (action === 'authorize' || action === 'accept') tab = 3
   render()
-  notify('Cambios guardados')
+  notify(x.versions.at(-1).syncError || 'Cambios guardados')
 }
 async function copy(text) {
   try {
@@ -539,6 +661,7 @@ document.onclick = (e) => {
     return
   }
   if (a === 'user') {
+    taskFilter = 'open'
     profile = directory.profiles[i]
     role = profile.role
     return run(enter)
@@ -553,6 +676,21 @@ document.onclick = (e) => {
   }
   if (a === 'home') return navigate()
   if (a === 'reload') return run(enter)
+  if (a === 'board')
+    return run(async () => {
+      const info = await call({ action: 'board' })
+      modal.innerHTML = `<h2 id="dialogTitle">Tablero de Trello</h2><p>${anchor(info.url, info.name)}</p><p>${info.private ? 'Privado' : 'Revisa la privacidad del tablero'} · ${info.lists.map((l) => esc(l.name)).join(' → ')}</p>${sec('cancel', 'Cerrar')}`
+      modal.showModal()
+    })
+  if (a === 'filter') {
+    taskFilter = i
+    return render()
+  }
+  if (a === 'task') {
+    navigate(i)
+    tab = Number(k.split(':')[2])
+    return render()
+  }
   if (a === 'open') return navigate(i)
   if (a === 'tab') {
     tab = +i
@@ -581,7 +719,7 @@ document.onclick = (e) => {
     }
     return
   }
-  if (['revise', 'refresh'].includes(a)) return run(() => mutate(a))
+  if (['revise', 'refresh', 'retry'].includes(a)) return run(() => mutate(a))
   showForm(a, i)
 }
 if (typeof window !== 'undefined')

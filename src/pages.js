@@ -7,6 +7,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     const configured = !!(env.PILOT_PASSWORD && env.DB && env.PILOT_USERS && env.REVIEWER)
+    if (url.pathname.startsWith('/events/trello/') && configured)
+      return receiveBoardEvent(request, env, pilotDirectory(env))
     if (url.pathname === '/health') {
       try {
         await env.DB.prepare('SELECT id FROM dossiers LIMIT 1').all()

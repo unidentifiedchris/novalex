@@ -6,7 +6,7 @@ export function reviewCard(study: any, version: any, origin: string) {
     desc: [
       '## Revisión de estudio jurídico',
       `**Referencia** · ${version.code}  `,
-      `**Vencimiento** · ${version.due.split('-').reverse().join('/')} a las 17:00 (Caracas)  `,
+      'El responsable y el plazo vigentes figuran en la tarjeta.',
       `**Alcance** · ${count} ${count === 1 ? 'hallazgo' : 'hallazgos'}`,
       '',
       '### Tareas del revisor',

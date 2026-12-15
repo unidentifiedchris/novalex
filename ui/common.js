@@ -45,12 +45,18 @@ const notify = (t) => {
   timer = setTimeout(() => ($('#notice').textContent = ''), 4000)
 }
 const src = (f) => s.sources.find((x) => x.id === f.source)
-const permission = (who, state) =>
-  role !== who
+function permission(who, state) {
+  if (role === who && s) {
+    const assigned = who === 'reviewer' ? v?.reviewer : s[who]
+    if (assigned && data.user.name !== assigned) return 'Asignado a ' + assigned + '.'
+    if (who === 'author' && state === 'draft' && v?.ready) return 'Enviado a coordinación.'
+  }
+  return role !== who
     ? 'Solo para el perfil ' + roles[who] + '.'
     : state && v.state !== state
       ? 'Disponible en «' + states[state] + '».'
       : ''
+}
 const brand =
   '<div class="brand"><strong>NovaLex</strong><span>Sistema Legal Tech de Investigación Jurídica</span></div>'
 async function call(body) {

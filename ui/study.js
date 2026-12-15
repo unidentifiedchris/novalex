@@ -2,7 +2,7 @@ function study() {
   const count = v.findings.filter((f) => f.checked).length
   const previous = s.versions[n - 2]
   const correction = v.reason || (v.state === 'draft' && previous?.reason)
-  return `<div class="row between"><span class="eyebrow">EST-${s.id.slice(0, 8)} · Versión ${n} · Corte al ${esc(day(s.date))}</span>${tag(states[v.state])}</div>
+  return `<div class="row between"><span class="eyebrow">EST-${s.id.slice(0, 8)} · Versión ${n} · Corte al ${esc(day(s.date))}</span>${tag(v.ready && v.state === 'draft' ? 'En coordinación' : states[v.state])}</div>
  <h1 class="studyTitle">${esc(s.title)}</h1><p class="question">${esc(s.question)}</p>
  ${correction ? `<div class="box"><b>Corrección solicitada</b> · ${esc(correction)}${v.state === 'returned' ? btn('revise', 'Crear versión ' + (n + 1) + ' para corregir', '', permission('author')) : ''}</div>` : ''}
  <nav>${['Fuentes', 'Investigación', 'Revisión', 'Informe', 'Historial'].map((t, i) => btn('tab:' + i, t, i === tab ? 'active' : '')).join('')}</nav>

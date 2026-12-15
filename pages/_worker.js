@@ -34,26 +34,294 @@ function requireEvidence(ctx         ) {
   if (ctx.total <= 0 || ctx.verified !== ctx.total) throw Error('UNVERIFIED')
 }
 
- function boardClient(env    ){
-  return async (path       ,params     ,method=params?'POST':'GET')=>{
-    const url=new URL('https://api.trello.com/1/'+path)
-    if(!/^[a-zA-Z0-9_-]+$/.test(env.TRELLO_KEY.trim())||!/^[a-zA-Z0-9_-]+$/.test(env.TRELLO_TOKEN.trim()))throw Error('Formato de credenciales de Trello incorrecto')
-    const response=await fetch(url,{
-      method,redirect:'manual',headers:{
-        Authorization:'OAuth oauth_consumer_key="'+env.TRELLO_KEY.trim()+'", oauth_token="'+env.TRELLO_TOKEN.trim()+'"'
+ function boardClient(env     ) {
+  return async (path        , params      , method = params ? 'POST' : 'GET') => {
+    const url = new URL('https://api.trello.com/1/' + path)
+    if (!/^[a-zA-Z0-9_-]+$/.test(env.TRELLO_KEY.trim()) || !/^[a-zA-Z0-9_-]+$/.test(env.TRELLO_TOKEN.trim()))
+      throw Error('Formato de credenciales de Trello incorrecto')
+    const response = await fetch(url, {
+      method,
+      redirect: 'manual',
+      headers: {
+        Authorization:
+          'OAuth oauth_consumer_key="' +
+          env.TRELLO_KEY.trim() +
+          '", oauth_token="' +
+          env.TRELLO_TOKEN.trim() +
+          '"',
       },
-      body:params?new URLSearchParams(params):undefined,
-      signal:AbortSignal.timeout(10000)
-    }).catch((e    )=>{throw Error('Trello · '+e.name+' '+String(e.message).replace(/[A-Za-z0-9_-]{18,}/g,'…').slice(0,54))})
-    if(!response.ok)throw Error('Trello respondió con código '+response.status)
-    if(!response.headers.get('content-type')?.includes('json'))throw Error('Trello no devolvió JSON')
+      body: params ? new URLSearchParams(params) : undefined,
+      signal: AbortSignal.timeout(10000),
+    }).catch((e     ) => {
+      throw Error('Conexión interrumpida · ' + e.name)
+    })
+    if (!response.ok) throw Error('Trello respondió con código ' + response.status)
+    if (!response.headers.get('content-type')?.includes('json')) throw Error('Trello no devolvió JSON')
     return response.json()
   }
 }
- async function boardInfo(env    ){
- const board=await boardClient(env)('boards/'+env.TRELLO_BOARD+'?fields=name,url,prefs&lists=open&list_fields=name&members=all&member_fields=fullName')
- if(!board.prefs || !board.lists || !board.members) throw Error('Trello no incluyó '+['prefs','lists','members'].filter(k=>!board[k]).join(', '))
- return {name:board.name,url:board.url,private:board.prefs.permissionLevel==='private',lists:board.lists.map((l    )=>({name:l.name,initial:l.id===env.TRELLO_LIST})),members:board.members.map((m    )=>({name:m.fullName,defaultReviewer:m.id===env.TRELLO_MEMBER}))}
+ async function boardInfo(env     ) {
+  const board = await boardClient(env)(
+    'boards/' +
+      env.TRELLO_BOARD +
+      '?fields=name,url,prefs&lists=open&list_fields=name&members=all&member_fields=fullName',
+  )
+  if (!board.prefs || !board.lists || !board.members)
+    throw Error('Trello no incluyó ' + ['prefs', 'lists', 'members'].filter((k) => !board[k]).join(', '))
+  return {
+    name: board.name,
+    url: board.url,
+    private: board.prefs.permissionLevel === 'private',
+    lists: board.lists.map((l     ) => ({ name: l.name, initial: l.id === env.TRELLO_LIST })),
+    members: board.members.map((m     ) => ({
+      id: m.id,
+      name: m.fullName,
+      defaultReviewer: m.id === env.TRELLO_MEMBER,
+    })),
+  }
+}
+
+ function teamFor(env     , user     ) {
+  const profiles = env.PILOT_USERS
+    ? JSON.parse(env.PILOT_USERS)
+    : env.MEMBERS
+      ? Object.entries(JSON.parse(env.MEMBERS)).map(([name, role]) => ({ name, role }))
+      : ['author', 'coordinator', 'reviewer', 'approver'].map((role, i) => ({
+          role,
+          name: ['Investigador', 'Coordinador', env.REVIEWER || 'Revisor', 'Responsable'][i],
+        }))
+  return profiles
+}
+ function choose(team       , role        , requested         ) {
+  const options = team.filter((p) => p.role === role)
+  const selected = requested
+    ? options.find((p) => p.name === requested)
+    : options.length === 1
+      ? options[0]
+      : undefined
+  if (!selected) throw Error('Elige una persona habilitada para esta tarea.')
+  return selected.name
+}
+ function owners(study     , team       ) {
+  const single = (role        ) => {
+    const people = team.filter((p) => p.role === role)
+    return people.length === 1 ? people[0].name : undefined
+  }
+  const creator = study.log[0].name
+  study.author ??= creator === 'Investigador' ? single('author') : creator
+  study.coordinator ??= single('coordinator')
+  study.approver ??= single('approver')
+  return study
+}
+ function assignReview(version     , name        ) {
+  if (version.reviewer !== name) {
+    for (const f of version.findings) {
+      f.checked = false
+      delete f.checker
+      delete f.at
+    }
+    version.reviewer = name
+  }
+}
+ function reviewerMap(env     , team       ) {
+  const map = new Map                ()
+  for (const p of team.filter((p) => p.role === 'reviewer')) {
+    const id = p.trelloId || (p.name === (env.REVIEWER || 'Revisor') ? env.TRELLO_MEMBER : undefined)
+    if (id) {
+      if ([...map.values()].includes(id)) throw Error('Dos revisores comparten una cuenta de Trello.')
+      map.set(p.name, id)
+    }
+  }
+  return map
+}
+
+
+
+
+
+const stageNames      = {
+  returned: 'Correcciones solicitadas',
+  accepted: 'Revisión aceptada',
+  authorized: 'Informe autorizado',
+}
+ function cardDeadline(day        ) {
+  return new Date(day + 'T17:00:00-04:00').toISOString()
+}
+ function validateCard(card     , env     , v     ) {
+  if (
+    card.idBoard !== env.TRELLO_BOARD ||
+    !card.id ||
+    !card.shortUrl?.startsWith('https://trello.com/c/') ||
+    (v.cardId ? card.id !== v.cardId : !card.name?.includes('[' + v.code + ']'))
+  )
+    throw Error('La tarjeta no corresponde al encargo.')
+}
+ function applyCard(v     , card     , list        , team       , env     ) {
+  validateCard(card, env, v)
+  v.card = card.shortUrl
+  v.cardId = card.id
+  v.sync = card.closed ? 'Archivada' : list
+  v.externalDone = !!card.dueComplete
+  delete v.syncError
+  if (v.state !== 'review') return
+  const mapping = reviewerMap(env, team)
+  const match = [...mapping].find(([, id]) => card.idMembers?.length === 1 && card.idMembers[0] === id)
+  if (match) {
+    assignReview(v, match[0])
+    delete v.assignmentConflict
+  } else {
+    v.assignmentConflict = true
+    v.syncError = 'Selecciona un único revisor vinculado al tablero.'
+  }
+  if (card.due) {
+    v.dueAt = new Date(card.due).toISOString()
+    v.due = new Date(Date.parse(v.dueAt) - 14400000).toISOString().slice(0, 10)
+  } else {
+    v.due = null
+    v.dueAt = null
+    v.syncError = 'Falta la fecha de vencimiento en Trello.'
+  }
+  if (card.closed) v.syncError = 'La tarjeta está archivada. Restáurala en Trello.'
+}
+ async function readCard(env     , v     , team       , id = v.cardId) {
+  const client = boardClient(env)
+  const card = await client('cards/' + id + '?list=true&list_fields=name')
+  validateCard(card, env, v)
+  const list = card.list || (await client('lists/' + card.idList + '?fields=name'))
+  applyCard(v, card, list.name, team, env)
+}
+ function syncLabel(v     ) {
+  return ['Trello', v.sync, v.reviewer, v.dueAt, v.externalDone ? 'Plazo completado' : '', v.syncError]
+    .filter(Boolean)
+    .join(' · ')
+}
+ async function pushCard(env     , s     , team       , origin        ) {
+  const v = s.versions.at(-1)
+  const client = boardClient(env)
+  const member = reviewerMap(env, team).get(v.reviewer)
+  const board = await client(
+    'boards/' + env.TRELLO_BOARD + '?fields=prefs&lists=open&list_fields=name&members=all&member_fields=fullName',
+  )
+  if (board.prefs?.permissionLevel !== 'private') throw Error('El tablero debe ser privado.')
+  if (!member || !board.members.some((m     ) => m.id === member))
+    throw Error('El revisor no pertenece al tablero.')
+  const closed = !!stageNames[v.state]
+  const column = closed ? 'Done' : v.outbound.kind === 'started' ? 'Doing' : null
+  const list = board.lists.find((x     ) => (column ? x.name === column : x.id === env.TRELLO_LIST))
+  if (!list) throw Error('Revisa las listas del tablero.')
+  const template = reviewCard(s, v, origin)
+  const name = closed ? '[' + v.code + '] ' + stageNames[v.state] + ' · NovaLex' : template.name
+  const due = v.dueAt || cardDeadline(v.due)
+  let existing
+  if (!v.cardId) {
+    const cards = await client(
+      'boards/' +
+        env.TRELLO_BOARD +
+        '/cards/all?fields=idBoard,name,shortUrl,closed,idList,idMembers,due,dueComplete',
+    )
+    const matches = cards.filter((x     ) => x.name.includes('[' + v.code + ']'))
+    if (matches.length > 1) throw Error('Hay varias tarjetas con este código. Revisa el tablero.')
+    existing = matches[0]
+  } else existing = await client('cards/' + v.cardId)
+  let card
+  if (existing) {
+    validateCard(existing, env, v)
+    if (existing.closed) throw Error('La tarjeta está archivada. Restáurala en Trello.')
+    const patch = closed
+      ? { name, idList: list.id, dueComplete: 'true' }
+      : v.outbound.kind === 'started'
+        ? { idList: list.id }
+        : { idMembers: member, due, dueComplete: 'false' }
+    card = await client('cards/' + existing.id, patch, 'PUT')
+  } else {
+    card = await client('cards', {
+      ...template,
+      name,
+      idList: list.id,
+      idMembers: member,
+      due,
+      dueComplete: String(closed),
+    })
+  }
+  const actual = board.lists.find((x     ) => x.id === card.idList)
+  if (!actual) throw Error('No se pudo confirmar la lista de la tarjeta.')
+  applyCard(v, card, actual.name, team, env)
+  delete v.outbound
+  v.synced = new Date().toISOString()
+}
+
+
+
+
+ async function hookPath(env     ) {
+  const bytes = new TextEncoder()
+  const key = await crypto.subtle.importKey(
+    'raw',
+    bytes.encode(env.TRELLO_TOKEN.trim()),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const digest = await crypto.subtle.sign('HMAC', key, bytes.encode('novalex/trello/' + env.TRELLO_BOARD))
+  return '/events/trello/' + Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
+}
+ async function connectBoard(env     , origin        ) {
+  if (!env.PILOT_USERS || origin !== 'https://novastack-ucab.pages.dev')
+    throw Error('Usa la dirección principal del piloto.')
+  const client = boardClient(env)
+  const callbackURL = origin + (await hookPath(env))
+  const hook = await client('webhooks', {
+    description: 'NovaLex · Seguimiento de revisiones',
+    idModel: env.TRELLO_BOARD,
+    callbackURL,
+  })
+  return { active: hook.active, id: hook.id }
+}
+ async function receiveBoardEvent(request         , env     , profiles       ) {
+  if (!env.TRELLO_TOKEN || new URL(request.url).pathname !== (await hookPath(env)))
+    return new Response(null, { status: 404 })
+  if (request.method === 'HEAD') return new Response(null, { status: 200 })
+  if (request.method !== 'POST') return new Response(null, { status: 405 })
+  const event      = await request.json()
+  const id = event.action?.data?.card?.id
+  if (event.model?.id !== env.TRELLO_BOARD || !id || !/^[a-f0-9]{24}$/i.test(id))
+    return new Response(null, { status: 204 })
+  const college = 'Colegio piloto'
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await env.DB.prepare(
+      "SELECT body FROM dossiers WHERE college=? AND json_extract(body,'$.versions[#-1].cardId')=?",
+    )
+      .bind(college, id)
+      .first()
+    if (!row) return new Response(null, { status: 204 })
+    const study = JSON.parse(row.body)
+    const v = study.versions.at(-1)
+    if (v.outbound || v.state !== 'review') return new Response(null, { status: 204 })
+    const before = JSON.stringify(v)
+    try {
+      await readCard(env, v, profiles)
+    } catch (error     ) {
+      if (!/404|no corresponde/.test(error.message)) return new Response(null, { status: 503 })
+      v.syncError = 'La tarjeta ya no está disponible en el tablero.'
+    }
+    if (before === JSON.stringify(v)) return new Response(null, { status: 204 })
+    v.synced = new Date().toISOString()
+    study.log.push({
+      name: 'Trello',
+      role: 'integration',
+      at: v.synced,
+      n: study.versions.length,
+      label: syncLabel(v),
+    })
+    const rev = study.rev++
+    const result = await env.DB.prepare(
+      'UPDATE dossiers SET body=?,revision=? WHERE id=? AND college=? AND revision=?',
+    )
+      .bind(JSON.stringify(study), study.rev, study.id, college, rev)
+      .run()
+    if (result.meta.changes === 1) return new Response(null, { status: 204 })
+  }
+  return new Response(null, { status: 503 })
 }
 
  function reviewCard(study     , version     , origin        ) {
@@ -64,7 +332,7 @@ function requireEvidence(ctx         ) {
     desc: [
       '## Revisión de estudio jurídico',
       `**Referencia** · ${version.code}  `,
-      `**Vencimiento** · ${version.due.split('-').reverse().join('/')} a las 17:00 (Caracas)  `,
+      'El responsable y el plazo vigentes figuran en la tarjeta.',
       `**Alcance** · ${count} ${count === 1 ? 'hallazgo' : 'hallazgos'}`,
       '',
       '### Tareas del revisor',
@@ -121,6 +389,8 @@ function requireEvidence(ctx         ) {
 
 
 
+
+
 const roles = ['author', 'coordinator', 'reviewer', 'approver']
 function check(ok     , msg = 'Operación no permitida') {
   if (!ok) throw new Error(msg)
@@ -149,6 +419,8 @@ const now = () => new Date().toISOString()
       { college, role, name } = user
     check(roles.includes(role) && college && name)
     const live = !!(env.TRELLO_KEY && env.TRELLO_TOKEN && env.TRELLO_LIST && env.TRELLO_MEMBER && env.TRELLO_BOARD)
+    const team = teamFor(env, user)
+    const mapped = reviewerMap(env, team)
     const readStudy = (body        ) => {
       const study = JSON.parse(body)
       const current = study.versions.at(-1)
@@ -160,14 +432,19 @@ const now = () => new Date().toISOString()
       ) {
         current.reviewer = env.REVIEWER
       }
-      return study
+      return owners(study, team)
     }
     if (req.method === 'GET') {
       const { results } = await db
         .prepare('SELECT body FROM dossiers WHERE college=? ORDER BY rowid DESC')
         .bind(college)
         .all()
-      return send({ user, live, studies: results.map((r     ) => readStudy(r.body)) })
+      return send({
+        user,
+        live,
+        people: team.map((p) => ({ name: p.name, role: p.role, linked: mapped.has(p.name) })),
+        studies: results.map((r     ) => readStudy(r.body)),
+      })
     }
     check(
       req.method === 'POST' &&
@@ -176,8 +453,12 @@ const now = () => new Date().toISOString()
     )
     const b      = await req.json(),
       a = b.action
-    if(a==='board'){
-      check(live && role==='coordinator')
+    if (a === 'connect') {
+      check(live && role === 'coordinator')
+      return send(await connectBoard(env, new URL(req.url).origin))
+    }
+    if (a === 'board') {
+      check(live && role === 'coordinator')
       return send(await boardInfo(env))
     }
     const field = (k        ) => {
@@ -195,6 +476,9 @@ const now = () => new Date().toISOString()
       const s = {
         id: uid(),
         rev: 1,
+        author: name,
+        coordinator: choose(team, 'coordinator', b.coordinator),
+        approver: choose(team, 'approver', b.approver),
         title: field('title'),
         question: field('question'),
         date,
@@ -223,16 +507,45 @@ const now = () => new Date().toISOString()
         .run()
       check(r.meta.changes === 1, 'Cambio simultáneo. Recarga la página.')
     }
+    const manage = role === 'coordinator' && s.coordinator === name
+    const own = role === 'author' && s.author === name
+    if (v.outbound?.until > Date.now())
+      return send({ error: 'Sincronización en curso. Actualiza en unos segundos.' }, 409)
+    if (v.outbound && !['retry', 'link', 'assign'].includes(a))
+      return send({ error: 'Coordinación debe reintentar la sincronización en Revisión.' }, 409)
+    async function transmit(kind        , label        ) {
+      if (!live) return save(label)
+      v.outbound = { kind, until: Date.now() + 65000 }
+      await save(label)
+      try {
+        await pushCard(env, s, team, new URL(req.url).origin)
+      } catch (e     ) {
+        v.outbound.until = 0
+        v.syncError =
+          e.name === 'TimeoutError' || e.message === 'timeout'
+            ? 'Trello no confirmó el envío.'
+            : e.message.slice(0, 100)
+        return save('Sincronización pendiente · ' + v.syncError)
+      }
+      await save(syncLabel(v))
+    }
+    function setAssignment() {
+      const reviewer = choose(team, 'reviewer', b.reviewer)
+      check(!live || mapped.has(reviewer), 'El revisor necesita una cuenta de Trello vinculada.')
+      assignReview(v, reviewer)
+      v.due = validDate(field('due'))
+      v.dueAt = cardDeadline(v.due)
+    }
     const ctx = {
       role,
       current: true,
-      assigned: role === 'reviewer' && name === v.reviewer,
+      assigned: role === 'reviewer' && name === v.reviewer && !v.assignmentConflict,
       total: v.findings.length,
       verified: v.findings.filter((f     ) => f.checked).length,
       reason: b.reason,
     }
-    const edit = role === 'author' && v.state === 'draft'
-    const trello = boardClient(env)
+    const edit = own && v.state === 'draft' && !v.ready
+
     switch (a) {
       case 'source':
         check(edit)
@@ -252,67 +565,54 @@ const now = () => new Date().toISOString()
         await save(old ? 'Hallazgo corregido' : 'Hallazgo registrado')
         break
       }
+      case 'ready':
+        check(edit && v.findings.length, 'Registra un hallazgo antes de enviar.')
+        v.ready = stamp
+        await save('Enviado a coordinación · ' + s.coordinator)
+        break
       case 'submit': {
+        check(manage && v.ready, 'Falta el envío del investigador a coordinación.')
         v.state = transition(v.state, 'submit', ctx)
-        v.due = validDate(field('due'))
-        v.reviewer = env.REVIEWER || 'Revisor'
+        setAssignment()
         v.sent = stamp
-        v.code = 'OBS-' + s.id.slice(0, 8) + '-' + n
+        v.code = 'OBS-' + s.id + '-' + n
         v.coordinator = name
         v.method = field('method')
         v.limits = field('limits')
         v.sync = live ? 'Pendiente de confirmación' : 'Manual'
-        await save('Revisión solicitada · ' + v.code)
-        if (live) {
-          try {
-            const card = await trello('cards', {
-              idList: env.TRELLO_LIST,
-              idMembers: env.TRELLO_MEMBER,
-              ...reviewCard(s, v, new URL(req.url).origin),
-              due: new Date(v.due + 'T17:00:00-04:00').toISOString(),
-            })
-            check(card.idBoard === env.TRELLO_BOARD, 'Tablero distinto al configurado')
-            v.card = link(card.shortUrl, 'trello.com')
-            v.cardId = card.id
-            v.sync = 'Vinculada'
-          } catch (error     ) {
-            v.syncError =
-              error.name === 'TimeoutError' || error.message === 'timeout'
-                ? 'Se agotó el tiempo de espera.'
-                : error.message === 'Tablero distinto al configurado'
-                  ? error.message
-                  : 'No se pudo confirmar la tarjeta con Trello.'
-            await save(v.syncError)
-            return send(s)
-          }
-          await save('Tarjeta creada')
-        }
+        await transmit('submit', 'Revisión solicitada · ' + v.reviewer + ' · ' + v.due)
         break
       }
+      case 'assign':
+        check(manage && v.state === 'review')
+        setAssignment()
+        await transmit('assign', 'Encargo actualizado · ' + v.reviewer + ' · ' + v.due)
+        break
+      case 'retry':
+        check(manage && live && v.outbound)
+        await transmit(v.outbound.kind, 'Reintento de sincronización')
+        break
       case 'link': {
-        check(role === 'coordinator' && v.state === 'review' && !v.card)
+        check(manage && v.state === 'review' && !v.card)
         const url = link(field('card'), 'trello.com'),
           key = new URL(url).pathname.match(/^\/c\/([\w-]+)/)?.[1]
         check(key, 'Usa https://trello.com/c/…')
         if (live) {
-          const c = await trello('cards/' + key)
-          check(c.idBoard === env.TRELLO_BOARD && c.name.includes(v.code), 'Comprueba tablero y código')
+          await readCard(env, v, team, key)
+          delete v.outbound
+        } else {
+          v.card = url
+          v.cardId = key
+          v.sync = 'Vínculo manual'
         }
-        delete v.syncError
-        v.card = url
-        v.cardId = key
-        v.sync = 'Vínculo manual'
         await save('Enlace registrado')
         break
       }
       case 'refresh': {
         check(live && v.cardId && v.state === 'review')
-        const c = await trello('cards/' + v.cardId)
-        check(c.idBoard === env.TRELLO_BOARD)
-        const list = await trello('lists/' + c.idList)
-        v.sync = list.name
+        await readCard(env, v, team)
         v.synced = now()
-        await save('Trello · ' + list.name)
+        await save(syncLabel(v))
         break
       }
       case 'check': {
@@ -322,12 +622,14 @@ const now = () => new Date().toISOString()
         f.checked = !f.checked
         f.checker = name
         f.at = stamp
-        await save(f.checked ? 'Pasaje cotejado' : 'Cotejo retirado')
+        if (live && f.checked && ctx.verified === 0) await transmit('started', 'Pasaje cotejado')
+        else await save(f.checked ? 'Pasaje cotejado' : 'Cotejo retirado')
         break
       }
       case 'return':
       case 'accept':
       case 'authorize':
+        if (a === 'authorize') check(name === s.approver)
         v.state = transition(v.state, a, ctx)
         if (a === 'return') {
           v.reason = field('reason')
@@ -346,12 +648,13 @@ const now = () => new Date().toISOString()
           v.authorized = stamp
           v.by = name
         } else v.decided = stamp
-        await save(
+        await transmit(
+          a,
           a === 'return' ? 'Devuelto · ' + v.reason : a === 'accept' ? 'Revisión aceptada' : 'Emisión autorizada',
         )
         break
       case 'revise':
-        check(role === 'author' && v.state === 'returned')
+        check(own && v.state === 'returned')
         s.versions.push({
           ...draft(),
           findings: v.findings.map(({ checker, at, objection, ...f }     ) => ({ ...f, checked: false })),
@@ -420,6 +723,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     const configured = !!(env.PILOT_PASSWORD && env.DB && env.PILOT_USERS && env.REVIEWER)
+    if (url.pathname.startsWith('/events/trello/') && configured)
+      return receiveBoardEvent(request, env, pilotDirectory(env))
     if (url.pathname === '/health') {
       try {
         await env.DB.prepare('SELECT id FROM dossiers LIMIT 1').all()

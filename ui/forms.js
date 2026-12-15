@@ -26,6 +26,15 @@ function citation(f = {}, i = '') {
    .join('')}
  ${field('locator' + i, 'Artículo, numeral o página', f.locator)}${field('passage' + i, 'Pasaje literal', f.passage, 'area')}${i ? sec('removeCitation', 'Retirar cita') : ''}</fieldset>`
 }
+function peopleField(key, title, current) {
+  const choices = data.people.filter((p) => p.role === key)
+  return `<fieldset><legend>${title}</legend>${choices
+    .map((p) => {
+      const disabled = key === 'reviewer' && data.live && !p.linked
+      return `<label><input type="radio" name="${key}" value="${esc(p.name)}" required ${current === p.name || choices.length === 1 ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${esc(p.name)}${disabled ? ' · Sin vínculo con Trello' : ''}</label>`
+    })
+    .join('')}</fieldset>`
+}
 function showForm(a, i) {
   const ex = a === 'example'
   if (a === 'create' || ex)
@@ -39,7 +48,9 @@ function showForm(a, i) {
           ex ? '¿Qué actos pueden otorgarse a distancia ante una notaría venezolana?' : '',
           'area',
         ) +
-        field('date', 'Fecha de corte en Caracas', today(), 'date', 'max="' + today() + '"'),
+        field('date', 'Fecha de corte en Caracas', today(), 'date', 'max="' + today() + '"') +
+        peopleField('coordinator', 'Coordinación') +
+        peopleField('approver', 'Responsable de emisión'),
     )
   if (a === 'source')
     return form(
@@ -71,11 +82,30 @@ function showForm(a, i) {
       { finding: f.id },
     )
   }
+  if (a === 'ready')
+    return form(
+      'ready',
+      'Enviar a coordinación',
+      '<p>' +
+        esc(s.coordinator) +
+        ' recibirá la versión ' +
+        n +
+        '. El contenido quedará cerrado para edición hasta que se soliciten correcciones.</p>',
+    )
+  if (a === 'assign')
+    return form(
+      'assign',
+      'Responsable y plazo',
+      peopleField('reviewer', 'Revisor', v.reviewer) +
+        field('due', 'Vencimiento a las 17:00 de Caracas', v.due, 'date') +
+        '<p>Si cambias el revisor, deberá cotejar de nuevo las citas.</p>',
+    )
   if (a === 'submit')
     return form(
       a,
       'Solicitar revisión',
-      field('due', 'Vencimiento', '', 'date') +
+      peopleField('reviewer', 'Revisor') +
+        field('due', 'Vencimiento a las 17:00 de Caracas', '', 'date') +
         field('method', 'Método de investigación') +
         field('limits', 'Limitaciones') +
         '<p>El investigador solo podrá corregir el texto si el revisor solicita cambios.</p>' +

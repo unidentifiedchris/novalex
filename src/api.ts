@@ -1,6 +1,8 @@
-import { boardClient, boardInfo } from './board.ts'
+import { teamFor, choose, owners, assignReview, reviewerMap } from './assignments.ts'
+import { cardDeadline, pushCard, readCard, syncLabel } from './sync.ts'
+import { connectBoard } from './hooks.ts'
+import { boardInfo } from './board.ts'
 import { recordFinding } from './findings.ts'
-import { reviewCard } from './trello.ts'
 import { transition } from './workflow.ts'
 const roles = ['author', 'coordinator', 'reviewer', 'approver']
 function check(ok: any, msg = 'Operación no permitida') {
@@ -30,6 +32,8 @@ export async function api(req: Request, env: any, user: any) {
       { college, role, name } = user
     check(roles.includes(role) && college && name)
     const live = !!(env.TRELLO_KEY && env.TRELLO_TOKEN && env.TRELLO_LIST && env.TRELLO_MEMBER && env.TRELLO_BOARD)
+    const team = teamFor(env, user)
+    const mapped = reviewerMap(env, team)
     const readStudy = (body: string) => {
       const study = JSON.parse(body)
       const current = study.versions.at(-1)
@@ -41,14 +45,19 @@ export async function api(req: Request, env: any, user: any) {
       ) {
         current.reviewer = env.REVIEWER
       }
-      return study
+      return owners(study, team)
     }
     if (req.method === 'GET') {
       const { results } = await db
         .prepare('SELECT body FROM dossiers WHERE college=? ORDER BY rowid DESC')
         .bind(college)
         .all()
-      return send({ user, live, studies: results.map((r: any) => readStudy(r.body)) })
+      return send({
+        user,
+        live,
+        people: team.map((p) => ({ name: p.name, role: p.role, linked: mapped.has(p.name) })),
+        studies: results.map((r: any) => readStudy(r.body)),
+      })
     }
     check(
       req.method === 'POST' &&
@@ -57,8 +66,12 @@ export async function api(req: Request, env: any, user: any) {
     )
     const b: any = await req.json(),
       a = b.action
-    if(a==='board'){
-      check(live && role==='coordinator')
+    if (a === 'connect') {
+      check(live && role === 'coordinator')
+      return send(await connectBoard(env, new URL(req.url).origin))
+    }
+    if (a === 'board') {
+      check(live && role === 'coordinator')
       return send(await boardInfo(env))
     }
     const field = (k: string) => {
@@ -76,6 +89,9 @@ export async function api(req: Request, env: any, user: any) {
       const s = {
         id: uid(),
         rev: 1,
+        author: name,
+        coordinator: choose(team, 'coordinator', b.coordinator),
+        approver: choose(team, 'approver', b.approver),
         title: field('title'),
         question: field('question'),
         date,
@@ -104,16 +120,45 @@ export async function api(req: Request, env: any, user: any) {
         .run()
       check(r.meta.changes === 1, 'Cambio simultáneo. Recarga la página.')
     }
+    const manage = role === 'coordinator' && s.coordinator === name
+    const own = role === 'author' && s.author === name
+    if (v.outbound?.until > Date.now())
+      return send({ error: 'Sincronización en curso. Actualiza en unos segundos.' }, 409)
+    if (v.outbound && !['retry', 'link', 'assign'].includes(a))
+      return send({ error: 'Coordinación debe reintentar la sincronización en Revisión.' }, 409)
+    async function transmit(kind: string, label: string) {
+      if (!live) return save(label)
+      v.outbound = { kind, until: Date.now() + 65000 }
+      await save(label)
+      try {
+        await pushCard(env, s, team, new URL(req.url).origin)
+      } catch (e: any) {
+        v.outbound.until = 0
+        v.syncError =
+          e.name === 'TimeoutError' || e.message === 'timeout'
+            ? 'Trello no confirmó el envío.'
+            : e.message.slice(0, 100)
+        return save('Sincronización pendiente · ' + v.syncError)
+      }
+      await save(syncLabel(v))
+    }
+    function setAssignment() {
+      const reviewer = choose(team, 'reviewer', b.reviewer)
+      check(!live || mapped.has(reviewer), 'El revisor necesita una cuenta de Trello vinculada.')
+      assignReview(v, reviewer)
+      v.due = validDate(field('due'))
+      v.dueAt = cardDeadline(v.due)
+    }
     const ctx = {
       role,
       current: true,
-      assigned: role === 'reviewer' && name === v.reviewer,
+      assigned: role === 'reviewer' && name === v.reviewer && !v.assignmentConflict,
       total: v.findings.length,
       verified: v.findings.filter((f: any) => f.checked).length,
       reason: b.reason,
     }
-    const edit = role === 'author' && v.state === 'draft'
-    const trello = boardClient(env)
+    const edit = own && v.state === 'draft' && !v.ready
+
     switch (a) {
       case 'source':
         check(edit)
@@ -133,67 +178,54 @@ export async function api(req: Request, env: any, user: any) {
         await save(old ? 'Hallazgo corregido' : 'Hallazgo registrado')
         break
       }
+      case 'ready':
+        check(edit && v.findings.length, 'Registra un hallazgo antes de enviar.')
+        v.ready = stamp
+        await save('Enviado a coordinación · ' + s.coordinator)
+        break
       case 'submit': {
+        check(manage && v.ready, 'Falta el envío del investigador a coordinación.')
         v.state = transition(v.state, 'submit', ctx)
-        v.due = validDate(field('due'))
-        v.reviewer = env.REVIEWER || 'Revisor'
+        setAssignment()
         v.sent = stamp
-        v.code = 'OBS-' + s.id.slice(0, 8) + '-' + n
+        v.code = 'OBS-' + s.id + '-' + n
         v.coordinator = name
         v.method = field('method')
         v.limits = field('limits')
         v.sync = live ? 'Pendiente de confirmación' : 'Manual'
-        await save('Revisión solicitada · ' + v.code)
-        if (live) {
-          try {
-            const card = await trello('cards', {
-              idList: env.TRELLO_LIST,
-              idMembers: env.TRELLO_MEMBER,
-              ...reviewCard(s, v, new URL(req.url).origin),
-              due: new Date(v.due + 'T17:00:00-04:00').toISOString(),
-            })
-            check(card.idBoard === env.TRELLO_BOARD, 'Tablero distinto al configurado')
-            v.card = link(card.shortUrl, 'trello.com')
-            v.cardId = card.id
-            v.sync = 'Vinculada'
-          } catch (error: any) {
-            v.syncError =
-              error.name === 'TimeoutError' || error.message === 'timeout'
-                ? 'Se agotó el tiempo de espera.'
-                : error.message === 'Tablero distinto al configurado'
-                  ? error.message
-                  : 'No se pudo confirmar la tarjeta con Trello.'
-            await save(v.syncError)
-            return send(s)
-          }
-          await save('Tarjeta creada')
-        }
+        await transmit('submit', 'Revisión solicitada · ' + v.reviewer + ' · ' + v.due)
         break
       }
+      case 'assign':
+        check(manage && v.state === 'review')
+        setAssignment()
+        await transmit('assign', 'Encargo actualizado · ' + v.reviewer + ' · ' + v.due)
+        break
+      case 'retry':
+        check(manage && live && v.outbound)
+        await transmit(v.outbound.kind, 'Reintento de sincronización')
+        break
       case 'link': {
-        check(role === 'coordinator' && v.state === 'review' && !v.card)
+        check(manage && v.state === 'review' && !v.card)
         const url = link(field('card'), 'trello.com'),
           key = new URL(url).pathname.match(/^\/c\/([\w-]+)/)?.[1]
         check(key, 'Usa https://trello.com/c/…')
         if (live) {
-          const c = await trello('cards/' + key)
-          check(c.idBoard === env.TRELLO_BOARD && c.name.includes(v.code), 'Comprueba tablero y código')
+          await readCard(env, v, team, key)
+          delete v.outbound
+        } else {
+          v.card = url
+          v.cardId = key
+          v.sync = 'Vínculo manual'
         }
-        delete v.syncError
-        v.card = url
-        v.cardId = key
-        v.sync = 'Vínculo manual'
         await save('Enlace registrado')
         break
       }
       case 'refresh': {
         check(live && v.cardId && v.state === 'review')
-        const c = await trello('cards/' + v.cardId)
-        check(c.idBoard === env.TRELLO_BOARD)
-        const list = await trello('lists/' + c.idList)
-        v.sync = list.name
+        await readCard(env, v, team)
         v.synced = now()
-        await save('Trello · ' + list.name)
+        await save(syncLabel(v))
         break
       }
       case 'check': {
@@ -203,12 +235,14 @@ export async function api(req: Request, env: any, user: any) {
         f.checked = !f.checked
         f.checker = name
         f.at = stamp
-        await save(f.checked ? 'Pasaje cotejado' : 'Cotejo retirado')
+        if (live && f.checked && ctx.verified === 0) await transmit('started', 'Pasaje cotejado')
+        else await save(f.checked ? 'Pasaje cotejado' : 'Cotejo retirado')
         break
       }
       case 'return':
       case 'accept':
       case 'authorize':
+        if (a === 'authorize') check(name === s.approver)
         v.state = transition(v.state, a, ctx)
         if (a === 'return') {
           v.reason = field('reason')
@@ -227,12 +261,13 @@ export async function api(req: Request, env: any, user: any) {
           v.authorized = stamp
           v.by = name
         } else v.decided = stamp
-        await save(
+        await transmit(
+          a,
           a === 'return' ? 'Devuelto · ' + v.reason : a === 'accept' ? 'Revisión aceptada' : 'Emisión autorizada',
         )
         break
       case 'revise':
-        check(role === 'author' && v.state === 'returned')
+        check(own && v.state === 'returned')
         s.versions.push({
           ...draft(),
           findings: v.findings.map(({ checker, at, objection, ...f }: any) => ({ ...f, checked: false })),

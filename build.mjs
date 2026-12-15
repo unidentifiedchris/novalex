@@ -1,7 +1,7 @@
 import { stripTypeScriptTypes } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 const read = (p) => readFileSync(p, 'utf8')
-const core = ['workflow', 'board', 'trello', 'findings', 'api']
+const core = ['workflow', 'board', 'assignments', 'sync', 'hooks', 'trello', 'findings', 'api']
   .map((k) =>
     stripTypeScriptTypes(
       read('src/' + k + '.ts')
@@ -20,7 +20,7 @@ writeFileSync('web/markdown.js', vendor)
 const script =
   stripTypeScriptTypes(read('src/trello.ts').replace('export ', '')) +
   '\n' +
-  ['common', 'menu', 'home', 'study', 'research', 'review', 'report', 'forms', 'actions']
+  ['common', 'tasks', 'menu', 'home', 'study', 'research', 'review', 'report', 'forms', 'actions']
     .map((k) => read('ui/' + k + '.js'))
     .join('\n')
 writeFileSync('web/app.js', script)

@@ -16,10 +16,11 @@ async function mutate(action, fields = {}) {
   s = x
   data.studies = [s, ...data.studies.filter((z) => z.id !== x.id)]
   if (action === 'create') return navigate(s.id)
+  if (action === 'ready') tab = 2
   if (action === 'revise') tab = 1
   if (action === 'authorize' || action === 'accept') tab = 3
   render()
-  notify('Cambios guardados')
+  notify(x.versions.at(-1).syncError || 'Cambios guardados')
 }
 async function copy(text) {
   try {
@@ -45,6 +46,7 @@ document.onclick = (e) => {
     return
   }
   if (a === 'user') {
+    taskFilter = 'open'
     profile = directory.profiles[i]
     role = profile.role
     return run(enter)
@@ -59,6 +61,21 @@ document.onclick = (e) => {
   }
   if (a === 'home') return navigate()
   if (a === 'reload') return run(enter)
+  if (a === 'board')
+    return run(async () => {
+      const info = await call({ action: 'board' })
+      modal.innerHTML = `<h2 id="dialogTitle">Tablero de Trello</h2><p>${anchor(info.url, info.name)}</p><p>${info.private ? 'Privado' : 'Revisa la privacidad del tablero'} · ${info.lists.map((l) => esc(l.name)).join(' → ')}</p>${sec('cancel', 'Cerrar')}`
+      modal.showModal()
+    })
+  if (a === 'filter') {
+    taskFilter = i
+    return render()
+  }
+  if (a === 'task') {
+    navigate(i)
+    tab = Number(k.split(':')[2])
+    return render()
+  }
   if (a === 'open') return navigate(i)
   if (a === 'tab') {
     tab = +i
@@ -87,7 +104,7 @@ document.onclick = (e) => {
     }
     return
   }
-  if (['revise', 'refresh'].includes(a)) return run(() => mutate(a))
+  if (['revise', 'refresh', 'retry'].includes(a)) return run(() => mutate(a))
   showForm(a, i)
 }
 if (typeof window !== 'undefined')

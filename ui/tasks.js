@@ -22,10 +22,11 @@ function myTasks(studies, user, now = Date.now()) {
         )
       if (version.sent || (current && version.ready))
         add('coordinator', version.coordinator || study.coordinator, 'Asignar revisión', 2, version.sent)
-      if (current && version.syncError) add('coordinator', study.coordinator, 'Resolver sincronización', 2)
-      if (current && version.state === 'review' && !version.card && !version.syncError)
+      if (current && (version.syncError || version.outbound))
+        add('coordinator', study.coordinator, 'Resolver sincronización', 2)
+      if (current && version.state === 'review' && !version.card && !version.syncError && !version.outbound)
         add('coordinator', study.coordinator, 'Vincular tarjeta', 2, null, deadline)
-      if (version.sent)
+      if (version.sent && !version.assignmentConflict)
         add(
           'reviewer',
           version.reviewer,

@@ -83,6 +83,12 @@ document.onclick = (e) => {
     $('nav').scrollIntoView({ block: 'nearest' })
     return
   }
+  if (a === 'start')
+    return run(async () => {
+      await call({ action: 'start', id: s.id, rev: s.rev })
+      notify('Revisión iniciada. Esperando confirmación de Trello.')
+      setTimeout(updateTasks, 2500)
+    })
   if (a === 'compare') return compareVersions()
   if (a === 'copy') return copy(prompt())
   if (a === 'harvey')

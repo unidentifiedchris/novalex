@@ -126,10 +126,11 @@ function myTasks(studies, user, now = Date.now()) {
         )
       if (version.sent || (current && version.ready))
         add('coordinator', version.coordinator || study.coordinator, 'Asignar revisión', 2, version.sent)
-      if (current && version.syncError) add('coordinator', study.coordinator, 'Resolver sincronización', 2)
-      if (current && version.state === 'review' && !version.card && !version.syncError)
+      if (current && (version.syncError || version.outbound))
+        add('coordinator', study.coordinator, 'Resolver sincronización', 2)
+      if (current && version.state === 'review' && !version.card && !version.syncError && !version.outbound)
         add('coordinator', study.coordinator, 'Vincular tarjeta', 2, null, deadline)
-      if (version.sent)
+      if (version.sent && !version.assignmentConflict)
         add(
           'reviewer',
           version.reviewer,
@@ -170,13 +171,13 @@ function taskList() {
 
 function profiles() {
   const notes = {
-    shared: 'Perfiles de demostración con nombres ficticios. El equipo comparte los estudios.',
+    shared: 'Elige tu perfil de prueba. Los revisores se vinculan a miembros del tablero privado.',
     local: 'Simulación en este equipo. Usa únicamente datos públicos de prueba.',
     offline: 'Simulación en este navegador. Solo se guardan datos en este dispositivo.',
     access: 'Tu cuenta determina las funciones disponibles.',
   }
   return `<section class="intro"><h1>¿Qué función vas a desempeñar?</h1><p>${notes[directory.mode]}</p></section>
- <div class="profiles">${directory.profiles.map(({ name, role }, i) => `<button class="person" data-k="user:${i}"><strong>${roles[role]}</strong>${name !== roles[role] ? `<span class="profileName">${esc(name)}</span>` : ''}<span>${duties[role]}</span><b>Entrar como ${roles[role].toLowerCase()} →</b></button>`).join('')}</div>`
+ <div class="profiles ${directory.profiles.length > 4 ? 'team' : ''}">${directory.profiles.map(({ name, role }, i) => `<button class="person" data-k="user:${i}"><strong>${roles[role]}</strong>${name !== roles[role] ? `<span class="profileName">${esc(name)}</span>` : ''}<span>${duties[role]}</span><b>Entrar como ${roles[role].toLowerCase()} →</b></button>`).join('')}</div>`
 }
 function studyRow(x) {
   const current = x.versions.at(-1)
@@ -400,6 +401,7 @@ function review(count) {
  ${v.findings.map((f, i) => finding(f, i, !why ? `<div class="row between">${sec('check:' + i, f.checked ? 'Retirar cotejo' : 'Confirmar cotejo', why)}${sec('return:' + i, 'Objetar este hallazgo', why)}</div>` : '')).join('') || '<p>El investigador debe registrar un hallazgo para iniciar la revisión.</p>'}
  ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
  ${v.due ? `<p>${esc(v.reviewer)}<br>${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + date(v.dueAt || v.due + 'T17:00:00-04:00')}</p>` : ''}
+ ${data.live && !why && v.card && v.sync === 'To Do' && !v.outbound ? sec('start', 'Iniciar revisión en Trello') : ''}
  <progress max="${v.findings.length || 1}" value="${count}"></progress>
  <small>${count} de ${v.findings.length} ${v.findings.length === 1 ? 'hallazgo cotejado' : 'hallazgos cotejados'}</small>
  ${missing ? `<p class="warning">Vigencia sin documentar · ${missing} ${missing === 1 ? 'hallazgo' : 'hallazgos'}</p>` : ''}
@@ -583,6 +585,7 @@ function showForm(a, i) {
       a,
       'Solicitar revisión',
       peopleField('reviewer', 'Revisor') +
+        '<small>El miembro seleccionado recibirá el encargo en Trello.</small>' +
         field('due', 'Vencimiento a las 17:00 de Caracas', '', 'date') +
         field('method', 'Método de investigación') +
         field('limits', 'Limitaciones') +
@@ -698,6 +701,12 @@ document.onclick = (e) => {
     $('nav').scrollIntoView({ block: 'nearest' })
     return
   }
+  if (a === 'start')
+    return run(async () => {
+      await call({ action: 'start', id: s.id, rev: s.rev })
+      notify('Revisión iniciada. Esperando confirmación de Trello.')
+      setTimeout(updateTasks, 2500)
+    })
   if (a === 'compare') return compareVersions()
   if (a === 'copy') return copy(prompt())
   if (a === 'harvey')

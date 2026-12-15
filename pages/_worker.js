@@ -250,6 +250,24 @@ const stageNames      = {
   v.synced = new Date().toISOString()
 }
 
+ async function beginReview(env     , v     , team       ) {
+  const client = boardClient(env)
+  const card = await client('cards/' + v.cardId)
+  validateCard(card, env, v)
+  const member = reviewerMap(env, team).get(v.reviewer)
+  if (
+    card.closed ||
+    card.idMembers?.length !== 1 ||
+    card.idMembers[0] !== member ||
+    card.idList !== env.TRELLO_LIST
+  )
+    throw Error('La tarjeta cambió. Actualiza el estado antes de continuar.')
+  const lists = await client('boards/' + env.TRELLO_BOARD + '/lists?fields=name')
+  const doing = lists.find((l     ) => l.name === 'Doing')
+  if (!doing) throw Error('Falta la lista Doing.')
+  await client('cards/' + v.cardId, { idList: doing.id }, 'PUT')
+}
+
 
 
 
@@ -615,6 +633,10 @@ const now = () => new Date().toISOString()
         await save(syncLabel(v))
         break
       }
+      case 'start':
+        check(live && ctx.assigned && v.cardId && v.state === 'review')
+        await beginReview(env, v, team)
+        return send({ requested: true })
       case 'check': {
         check(ctx.assigned && v.state === 'review')
         const f = v.findings.find((x     ) => x.id === b.finding)
@@ -622,7 +644,8 @@ const now = () => new Date().toISOString()
         f.checked = !f.checked
         f.checker = name
         f.at = stamp
-        if (live && f.checked && ctx.verified === 0) await transmit('started', 'Pasaje cotejado')
+        if (live && f.checked && ctx.verified === 0 && v.sync === 'To Do')
+          await transmit('started', 'Pasaje cotejado')
         else await save(f.checked ? 'Pasaje cotejado' : 'Cotejo retirado')
         break
       }
@@ -702,6 +725,7 @@ function pilotDirectory(env) {
         !Object.hasOwn(demoNames, u.role) ||
         typeof u.id !== 'string' ||
         !/^[-a-z0-9_]+$/i.test(u.id) ||
+        (u.trelloId !== undefined && (u.role !== 'reviewer' || !/^[a-f0-9]{24}$/i.test(u.trelloId))) ||
         typeof u.name !== 'string' ||
         !u.name.trim(),
     ) ||

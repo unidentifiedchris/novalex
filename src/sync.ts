@@ -112,3 +112,21 @@ export async function pushCard(env: any, s: any, team: any[], origin: string) {
   delete v.outbound
   v.synced = new Date().toISOString()
 }
+
+export async function beginReview(env: any, v: any, team: any[]) {
+  const client = boardClient(env)
+  const card = await client('cards/' + v.cardId)
+  validateCard(card, env, v)
+  const member = reviewerMap(env, team).get(v.reviewer)
+  if (
+    card.closed ||
+    card.idMembers?.length !== 1 ||
+    card.idMembers[0] !== member ||
+    card.idList !== env.TRELLO_LIST
+  )
+    throw Error('La tarjeta cambió. Actualiza el estado antes de continuar.')
+  const lists = await client('boards/' + env.TRELLO_BOARD + '/lists?fields=name')
+  const doing = lists.find((l: any) => l.name === 'Doing')
+  if (!doing) throw Error('Falta la lista Doing.')
+  await client('cards/' + v.cardId, { idList: doing.id }, 'PUT')
+}

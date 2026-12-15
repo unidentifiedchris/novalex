@@ -1,5 +1,5 @@
 import { teamFor, choose, owners, assignReview, reviewerMap } from './assignments.ts'
-import { cardDeadline, pushCard, readCard, syncLabel } from './sync.ts'
+import { beginReview, cardDeadline, pushCard, readCard, syncLabel } from './sync.ts'
 import { connectBoard } from './hooks.ts'
 import { boardInfo } from './board.ts'
 import { recordFinding } from './findings.ts'
@@ -228,6 +228,10 @@ export async function api(req: Request, env: any, user: any) {
         await save(syncLabel(v))
         break
       }
+      case 'start':
+        check(live && ctx.assigned && v.cardId && v.state === 'review')
+        await beginReview(env, v, team)
+        return send({ requested: true })
       case 'check': {
         check(ctx.assigned && v.state === 'review')
         const f = v.findings.find((x: any) => x.id === b.finding)
@@ -235,7 +239,8 @@ export async function api(req: Request, env: any, user: any) {
         f.checked = !f.checked
         f.checker = name
         f.at = stamp
-        if (live && f.checked && ctx.verified === 0) await transmit('started', 'Pasaje cotejado')
+        if (live && f.checked && ctx.verified === 0 && v.sync === 'To Do')
+          await transmit('started', 'Pasaje cotejado')
         else await save(f.checked ? 'Pasaje cotejado' : 'Cotejo retirado')
         break
       }

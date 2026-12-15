@@ -1,12 +1,12 @@
 function profiles() {
   const notes = {
-    shared: 'Perfiles de demostración con nombres ficticios. El equipo comparte los estudios.',
+    shared: 'Elige tu perfil de prueba. Los revisores se vinculan a miembros del tablero privado.',
     local: 'Simulación en este equipo. Usa únicamente datos públicos de prueba.',
     offline: 'Simulación en este navegador. Solo se guardan datos en este dispositivo.',
     access: 'Tu cuenta determina las funciones disponibles.',
   }
   return `<section class="intro"><h1>¿Qué función vas a desempeñar?</h1><p>${notes[directory.mode]}</p></section>
- <div class="profiles">${directory.profiles.map(({ name, role }, i) => `<button class="person" data-k="user:${i}"><strong>${roles[role]}</strong>${name !== roles[role] ? `<span class="profileName">${esc(name)}</span>` : ''}<span>${duties[role]}</span><b>Entrar como ${roles[role].toLowerCase()} →</b></button>`).join('')}</div>`
+ <div class="profiles ${directory.profiles.length > 4 ? 'team' : ''}">${directory.profiles.map(({ name, role }, i) => `<button class="person" data-k="user:${i}"><strong>${roles[role]}</strong>${name !== roles[role] ? `<span class="profileName">${esc(name)}</span>` : ''}<span>${duties[role]}</span><b>Entrar como ${roles[role].toLowerCase()} →</b></button>`).join('')}</div>`
 }
 function studyRow(x) {
   const current = x.versions.at(-1)

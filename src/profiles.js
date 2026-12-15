@@ -17,6 +17,7 @@ function pilotDirectory(env) {
         !Object.hasOwn(demoNames, u.role) ||
         typeof u.id !== 'string' ||
         !/^[-a-z0-9_]+$/i.test(u.id) ||
+        (u.trelloId !== undefined && (u.role !== 'reviewer' || !/^[a-f0-9]{24}$/i.test(u.trelloId))) ||
         typeof u.name !== 'string' ||
         !u.name.trim(),
     ) ||

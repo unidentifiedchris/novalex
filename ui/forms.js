@@ -105,7 +105,7 @@ function showForm(a, i) {
       a,
       'Solicitar revisión',
       peopleField('reviewer', 'Revisor') +
-        '<small>El miembro seleccionado recibirá el encargo en Trello.</small>' +
+        (data.live ? '<small>El miembro seleccionado recibirá el encargo en Trello.</small>' : '') +
         field('due', 'Vencimiento a las 17:00 de Caracas', '', 'date') +
         field('method', 'Método de investigación') +
         field('limits', 'Limitaciones') +

@@ -44,10 +44,10 @@ async function enter() {
 
 async function updateTasks() {
   if (!data || busy || modal.open || document.hidden || !data.live) return
-  const previous = data
+  const previous = data.studies
   try {
     const fresh = await call()
-    if (data !== previous || busy || modal.open) return
+    if (data?.studies !== previous || busy || modal.open) return
     const changed =
       fresh.studies.length !== data.studies.length ||
       fresh.studies.some((x) => !data.studies.some((y) => x.id === y.id && x.rev === y.rev))

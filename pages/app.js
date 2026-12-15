@@ -240,10 +240,10 @@ async function enter() {
 
 async function updateTasks() {
   if (!data || busy || modal.open || document.hidden || !data.live) return
-  const previous = data
+  const previous = data.studies
   try {
     const fresh = await call()
-    if (data !== previous || busy || modal.open) return
+    if (data?.studies !== previous || busy || modal.open) return
     const changed =
       fresh.studies.length !== data.studies.length ||
       fresh.studies.some((x) => !data.studies.some((y) => x.id === y.id && x.rev === y.rev))
@@ -335,12 +335,12 @@ function trelloPanel() {
   const note = v.card
     ? 'La lista de Trello indica el avance de la tarea. La decisión se registra aquí.'
     : v.syncError || v.sync === 'Pendiente de confirmación'
-      ? 'Busca el código en Trello antes de crear otra tarjeta para evitar duplicados.'
+      ? 'Reintenta la sincronización. NovaLex buscará el código antes de crear una tarjeta.'
       : 'Busca el código en Trello. Si no existe, crea la tarjeta con los datos de abajo y pega su enlace aquí.'
   return `<div class="box"><h3>Seguimiento en Trello · ${esc(v.code)}</h3>
  <p>Asignado a ${esc(v.reviewer)}</p>
  <strong>${esc(v.syncError || v.sync)}${v.synced ? ' · ' + date(v.synced) : ''}</strong><p>${v.card || role === 'coordinator' ? note : 'El coordinador vincula la tarjeta de esta revisión.'}</p>
- <div class="row">${v.card ? anchor(v.card, 'Abrir tarjeta') + sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div></div>`
+ <div class="row">${v.card ? sec('refresh', 'Actualizar estado', v.state !== 'review' ? 'Revisión cerrada.' : !data.live ? 'Consulta la lista directamente en Trello.' : '') : anchor('https://trello.com', 'Abrir Trello') + sec('card', 'Copiar datos de tarjeta', why) + sec('link', 'Vincular tarjeta', why)}</div></div>`
 }
 function changes() {
   const old = s.versions[n - 2]
@@ -402,6 +402,7 @@ function review(count) {
  ${tracking}</section><aside><h3>Revisión · Versión ${n}</h3>
  ${v.due ? `<p>${esc(v.reviewer)}<br>${v.decided ? 'Decisión del ' + date(v.decided) : 'Vence el ' + date(v.dueAt || v.due + 'T17:00:00-04:00')}</p>` : ''}
  ${data.live && !why && v.card && v.sync === 'To Do' && !v.outbound ? sec('start', 'Iniciar revisión en Trello') : ''}
+ ${v.card ? anchor(v.card, 'Abrir tarjeta de Trello') : ''}
  <progress max="${v.findings.length || 1}" value="${count}"></progress>
  <small>${count} de ${v.findings.length} ${v.findings.length === 1 ? 'hallazgo cotejado' : 'hallazgos cotejados'}</small>
  ${missing ? `<p class="warning">Vigencia sin documentar · ${missing} ${missing === 1 ? 'hallazgo' : 'hallazgos'}</p>` : ''}
@@ -585,7 +586,7 @@ function showForm(a, i) {
       a,
       'Solicitar revisión',
       peopleField('reviewer', 'Revisor') +
-        '<small>El miembro seleccionado recibirá el encargo en Trello.</small>' +
+        (data.live ? '<small>El miembro seleccionado recibirá el encargo en Trello.</small>' : '') +
         field('due', 'Vencimiento a las 17:00 de Caracas', '', 'date') +
         field('method', 'Método de investigación') +
         field('limits', 'Limitaciones') +

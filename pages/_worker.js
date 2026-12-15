@@ -562,6 +562,15 @@ const now = () => new Date().toISOString()
       verified: v.findings.filter((f     ) => f.checked).length,
       reason: b.reason,
     }
+    if (live && v.cardId && v.state === 'review' && ctx.assigned && ['return', 'accept'].includes(a)) {
+      const reviewer = v.reviewer
+      await readCard(env, v, team)
+      if (v.assignmentConflict || v.reviewer !== reviewer) {
+        v.synced = now()
+        await save(syncLabel(v))
+        return send({ error: 'La asignación cambió en Trello. Actualiza el estudio.' }, 409)
+      }
+    }
     const edit = own && v.state === 'draft' && !v.ready
 
     switch (a) {

@@ -3,12 +3,12 @@ export function boardClient(env:any){
     const url=new URL('https://api.trello.com/1/'+path)
     if(!/^[a-zA-Z0-9_-]+$/.test(env.TRELLO_KEY.trim())||!/^[a-zA-Z0-9_-]+$/.test(env.TRELLO_TOKEN.trim()))throw Error('Formato de credenciales de Trello incorrecto')
     const response=await fetch(url,{
-      method,redirect:'error',headers:{
+      method,redirect:'manual',headers:{
         Authorization:'OAuth oauth_consumer_key="'+env.TRELLO_KEY.trim()+'", oauth_token="'+env.TRELLO_TOKEN.trim()+'"'
       },
       body:params?new URLSearchParams(params):undefined,
       signal:AbortSignal.timeout(10000)
-    }).catch((e:any)=>{throw Error("Conexión a Trello interrumpida · "+e.name)})
+    }).catch((e:any)=>{throw Error('Trello · '+e.name+' '+String(e.message).replace(/[A-Za-z0-9_-]{18,}/g,'…').slice(0,54))})
     if(!response.ok)throw Error('Trello respondió con código '+response.status)
     if(!response.headers.get('content-type')?.includes('json'))throw Error('Trello no devolvió JSON')
     return response.json() as Promise<any>

@@ -65,8 +65,8 @@ function permission(who, state) {
       ? 'Disponible en «' + states[state] + '».'
       : ''
 }
-const brand =
-  '<div class="brand"><strong>NovaLex</strong><span>Sistema Legal Tech de Investigación Jurídica</span></div>'
+const logo = '<img class="productLogo" src="/novalex.png" alt="NovaLex">'
+const brand = `<div class="brand">${logo}<span>Sistema Legal Tech de Investigación Jurídica</span></div>`
 async function call(body, selected = profile) {
   const options = {
     method: body ? 'POST' : 'GET',

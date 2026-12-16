@@ -96,8 +96,8 @@ function permission(who, state) {
       ? 'Disponible en «' + states[state] + '».'
       : ''
 }
-const brand =
-  '<div class="brand"><strong>NovaLex</strong><span>Sistema Legal Tech de Investigación Jurídica</span></div>'
+const logo = '<img class="productLogo" src="/novalex.png" alt="NovaLex">'
+const brand = `<div class="brand">${logo}<span>Sistema Legal Tech de Investigación Jurídica</span></div>`
 async function call(body, selected = profile) {
   const options = {
     method: body ? 'POST' : 'GET',
@@ -296,7 +296,8 @@ function profiles() {
     return `<button class="person" data-k="user:${index}"><strong>${roles[role]}</strong><span>${duties[role]}</span><b>Entrar →</b></button>`
   })
   return `<section class="intro"><h1>¿Qué función vas a desempeñar?</h1>${note ? `<p>${note}</p>` : ''}</section>
- <div class="profiles">${cards.join('')}</div>`
+ <div class="profiles">${cards.join('')}</div>
+ <footer class="developer">Desarrollado por <img src="/novastack.png" alt="NovaStack Development"></footer>`
 }
 function inboxes() {
   const users = directory.profiles.filter((user) => user.role === role)
@@ -339,7 +340,7 @@ function navigation() {
   const why = role === 'coordinator' ? '' : 'Coordinación inicia los estudios.'
   const recent = [...data.studies].sort((a, b) => b.log.at(-1).at.localeCompare(a.log.at(-1).at)).slice(0, 8)
   return `<div class="sidebar" role="navigation" aria-label="Navegación principal">
- <div class="sideTop"><strong>NovaLex</strong>${sideLink('panel', compact ? 'Ampliar panel' : 'Contraer panel', 'panel')}${sideLink('search', 'Buscar estudios', 'search')}</div>
+ <div class="sideTop">${compact ? '<img class="productMark" src="/favicon.png" alt="NovaLex">' : logo}${sideLink('panel', compact ? 'Ampliar panel' : 'Contraer panel', 'panel')}${sideLink('search', 'Buscar estudios', 'search')}</div>
  ${sideLink('create', 'Nuevo estudio', 'plus', false, why)}
  ${sideLink('example', 'Abrir ejemplo', 'example', false, why)}
  ${why ? `<small>${esc(why)}</small>` : ''}

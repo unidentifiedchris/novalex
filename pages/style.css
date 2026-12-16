@@ -20,8 +20,7 @@ body {
   overflow-wrap: anywhere;
 }
 header {
-  background: #112f36;
-  color: white;
+  background: white;
   border-bottom: 3px solid #bc995a;
 }
 .wrap {
@@ -45,12 +44,28 @@ header .wrap,
 header .wrap {
   padding: 22px 0;
 }
+.productLogo {
+  width: 210px;
+  height: auto;
+}
+.developer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 48px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.developer img {
+  width: 132px;
+  mix-blend-mode: multiply;
+}
 .brand {
   display: flex;
   gap: 18px;
   align-items: center;
 }
-.brand strong,
 h1,
 h2,
 .person strong,
@@ -65,7 +80,7 @@ h2,
   max-width: 220px;
   border-left: 1px solid #638283;
   padding-left: 16px;
-  color: #dfebe8;
+  color: var(--muted);
 }
 main {
   padding: 46px 0 85px;
@@ -387,9 +402,8 @@ legend {
   .brand {
     gap: 12px;
   }
-  .brand strong {
-    white-space: nowrap;
-    font-size: 30px;
+  .brand .productLogo {
+    width: 140px;
   }
   .brand span {
     font-size: 12px;
@@ -825,13 +839,16 @@ dialog:has(.boardGrid) {
     gap: 3px;
     margin-bottom: 24px;
   }
-  .sideTop strong {
-    padding: 0 5px;
+  .sideTop img {
+    filter: brightness(0) invert(1);
+  }
+  .sideTop .productLogo {
+    width: 145px;
     margin-right: auto;
-    font:
-      29px Georgia,
-      serif;
-    letter-spacing: -1px;
+  }
+  .productMark {
+    width: 34px;
+    margin-bottom: 8px;
   }
   .sideTop button {
     width: 34px;

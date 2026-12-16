@@ -12,7 +12,8 @@ function profiles() {
     return `<button class="person" data-k="user:${index}"><strong>${roles[role]}</strong><span>${duties[role]}</span><b>Entrar →</b></button>`
   })
   return `<section class="intro"><h1>¿Qué función vas a desempeñar?</h1>${note ? `<p>${note}</p>` : ''}</section>
- <div class="profiles">${cards.join('')}</div>`
+ <div class="profiles">${cards.join('')}</div>
+ <footer class="developer">Desarrollado por <img src="/novastack.png" alt="NovaStack Development"></footer>`
 }
 function inboxes() {
   const users = directory.profiles.filter((user) => user.role === role)

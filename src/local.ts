@@ -1,3 +1,4 @@
+import { branding } from '../branding.js'
 import { demoDirectory, demoNames } from './profiles.js'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
@@ -47,6 +48,11 @@ createServer(async (req, res) => {
       return
     }
     if (path === '/') path = '/index.html'
+    if (branding.includes(path)) {
+      res.setHeader('Content-Type', 'image/png')
+      res.end(readFileSync('web' + path))
+      return
+    }
     if (!['/index.html', '/app.js', '/markdown.js', '/style.css'].includes(path)) throw Error()
     res.setHeader(
       'Content-Type',

@@ -1,3 +1,4 @@
+import { branding } from './branding.js'
 import { stripTypeScriptTypes } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 const read = (p) => readFileSync(p, 'utf8')
@@ -39,15 +40,17 @@ const script =
     .join('\n')
 writeFileSync('web/app.js', script)
 const js = 'const offline=(()=>{' + core + '\n' + read('src/offline.js') + '\n})();\n' + profiles + '\n' + script
-writeFileSync(
-  'NovaLex.html',
-  read('web/index.html')
-    .replace(/<link[^>]+>/, () => '<style>' + read('web/style.css') + '</style>')
-    .replace(
-      '<script src="/markdown.js"></script>',
-      () => '<script>' + vendor.replaceAll('</script', '<\\/script') + '\n</script>',
-    )
-    .replace('<script type="module" src="/app.js"></script>', () => '<script type="module">' + js + '</script>'),
-)
+const standalone = read('web/index.html')
+  .replace('<link rel="stylesheet" href="/style.css">', () => '<style>' + read('web/style.css') + '</style>')
+  .replace(
+    '<script src="/markdown.js"></script>',
+    () => '<script>' + vendor.replaceAll('</script', '<\\/script') + '\n</script>',
+  )
+  .replace('<script type="module" src="/app.js"></script>', () => '<script type="module">' + js + '</script>')
+const embedded = branding.reduce((html, asset) => {
+  const uri = 'data:image/png;base64,' + readFileSync('web' + asset).toString('base64')
+  return html.replaceAll('"' + asset + '"', '"' + uri + '"')
+}, standalone)
+writeFileSync('NovaLex.html', embedded)
 const { publish } = await import('./pages.mjs')
 publish(core + '\n' + profiles)

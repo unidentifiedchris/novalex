@@ -6,9 +6,10 @@ function elapsed(start, end) {
 function report() {
   return `<div class="report"><div class="eyebrow">NovaLex · EST-${s.id.slice(0, 8)} · Versión ${n}</div>
  <h2>${esc(s.title)}</h2><p>${esc(s.question)} · Corte al ${esc(day(s.date))}</p>
+ ${briefDetails(s)}
  ${v.method ? `<p><b>Método</b> · ${esc(v.method)}<br><b>Limitaciones</b> · ${esc(v.limits)}</p>` : ''}
  ${v.findings.map((f, j) => `<article><h3>${j + 1}. ${esc(f.claim)}</h3>${evidence(f)}<p>${f.checked ? 'Cotejado por ' + esc(f.checker) + ' · ' + date(f.at) : 'Pendiente de cotejo'}</p></article>`).join('') || '<p>Sin hallazgos registrados.</p>'}
- <h3>Decisiones</h3><p>Estudio abierto por ${esc(s.log[0].name)} · ${date(s.log[0].at)}</p>
+ <h3>Decisiones</h3><p>Encargo registrado por ${esc(s.log[0].name)} · ${date(s.log[0].at)}</p>
  ${data.user.local || directory?.mode === 'shared' ? '<p>Simulación con perfiles de prueba. Los perfiles son ficticios.</p>' : '<p>Las decisiones identifican a los usuarios del estudio. Este registro no constituye una firma digital.</p>'}${s.versions.map((x, j) => `<p>Versión ${j + 1} · ${states[x.state]} ${esc(x.code)}<br>${x.coordinator ? 'Solicitud de ' + esc(x.coordinator) + ' · ' : ''}${x.reviewer ? 'Revisión de ' + esc(x.acceptedBy || x.reviewer) : ''} ${x.decided ? date(x.decided) : ''} ${esc(x.reason)}</p>`).join('')}
  ${v.by ? 'Emisión autorizada por ' + esc(v.by) + ' · ' + date(v.authorized) : 'Pendiente de autorización'}</div>`
 }
@@ -33,6 +34,7 @@ function reportView() {
      )
      .join('') || '<p>No hay conclusiones registradas.</p>'
  }
+ ${briefDetails(s)}
  ${v.method ? `<h3>Método</h3><p>${esc(v.method)}</p><h3>Limitaciones</h3><p>${esc(v.limits)}</p>` : ''}
  </section><aside><h3>${approved ? 'Informe autorizado' : 'Vista previa'}</h3>
  ${approved ? `<p>${esc(v.by)} · ${date(v.authorized)}</p>` : v.acceptedBy ? `<p>Revisado por ${esc(v.acceptedBy)}</p>` : '<p>El informe requiere revisión y autorización.</p>'}

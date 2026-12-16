@@ -83,21 +83,24 @@ export async function api(req: Request, env: any, user: any) {
       stamp = now()
     const draft = () => ({ state: 'draft', findings: [], created: now() })
     if (a === 'create') {
-      check(role === 'author')
+      check(role === 'coordinator', 'Solo Coordinación puede crear el encargo.')
       const date = validDate(field('date'))
       check(date <= caracasDay(), 'La fecha de corte no puede ser futura.')
       const s = {
         id: uid(),
         rev: 1,
-        author: name,
-        coordinator: choose(team, 'coordinator', b.coordinator),
+        coordinator: name,
+        author: choose(team, 'author', b.author),
         approver: choose(team, 'approver', b.approver),
         title: field('title'),
         question: field('question'),
+        scope: field('scope'),
+        recipient: field('recipient'),
+        jurisdiction: field('jurisdiction'),
         date,
         sources: [],
         versions: [draft()],
-        log: [{ name, role, at: stamp, n: 1, label: 'Estudio abierto' }],
+        log: [{ name, role, at: stamp, n: 1, label: 'Encargo asignado a investigación' }],
       }
       await db.prepare('INSERT INTO dossiers VALUES(?,?,?,?)').bind(s.id, college, 1, JSON.stringify(s)).run()
       return send(s)

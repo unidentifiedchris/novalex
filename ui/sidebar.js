@@ -15,7 +15,7 @@ function sideLink(k, label, icon, active = false, why = '') {
 }
 function navigation() {
   if (!data) return `<header><div class="wrap">${brand}</div></header>`
-  const why = permission('author')
+  const why = role === 'coordinator' ? '' : 'Coordinación inicia los estudios.'
   const recent = [...data.studies].sort((a, b) => b.log.at(-1).at.localeCompare(a.log.at(-1).at)).slice(0, 8)
   return `<div class="sidebar" role="navigation" aria-label="Navegación principal">
  <div class="sideTop"><strong>NovaLex</strong>${sideLink('panel', compact ? 'Ampliar panel' : 'Contraer panel', 'panel')}${sideLink('search', 'Buscar estudios', 'search')}</div>

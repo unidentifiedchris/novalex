@@ -1,7 +1,7 @@
 const field = (key, label, val = '', type = 'text', extra = '') =>
   `<label>${label}${type === 'area' ? `<textarea required maxlength="30000" name="${key}">${esc(val)}</textarea>` : `<input required type="${type}" name="${key}" value="${esc(val)}" ${extra}>`}</label>`
 function form(action, title, body, extra = {}) {
-  modal.innerHTML = `<form><h2 id="dialogTitle">${esc(title)}</h2>${body}<p id="err" role="alert"></p><div class="row">${sec('cancel', 'Cancelar')}<button>Confirmar</button></div></form>`
+  modal.innerHTML = `<form><h2 id="dialogTitle">${esc(title)}</h2>${body}<p id="err" role="alert"></p><div class="row">${sec('cancel', 'Cancelar')}<button>${action === 'create' ? 'Asignar al investigador' : 'Confirmar'}</button></div></form>`
   modal.showModal()
   modal.querySelector('form').onsubmit = (e) => {
     e.preventDefault()
@@ -35,6 +35,12 @@ function peopleField(key, title, current) {
     })
     .join('')}</fieldset>`
 }
+function assignmentField(key, title) {
+  const options = data.people.filter((p) => p.role === key)
+  if (options.length === 1) return ''
+  if (!options.length) return `<p class="warning">Falta configurar el perfil ${title}.</p>`
+  return peopleField(key, title)
+}
 function showForm(a, i) {
   const ex = a === 'example'
   if (a === 'create' || ex)
@@ -48,9 +54,19 @@ function showForm(a, i) {
           ex ? '¿Qué actos pueden otorgarse a distancia ante una notaría venezolana?' : '',
           'area',
         ) +
-        field('date', 'Fecha de corte en Caracas', today(), 'date', 'max="' + today() + '"') +
-        peopleField('coordinator', 'Coordinación') +
-        peopleField('approver', 'Responsable de emisión'),
+        field(
+          'scope',
+          'Alcance y criterios de investigación',
+          ex ? 'Examinar los requisitos del otorgamiento a distancia en fuentes oficiales vigentes.' : '',
+          'area',
+        ) +
+        '<div class="briefFields">' +
+        field('recipient', 'Destinatario', ex ? 'Comisión de Derecho Civil' : '') +
+        field('jurisdiction', 'Jurisdicción', ex ? 'Venezuela' : '') +
+        field('date', 'Fecha de corte', today(), 'date', 'max="' + today() + '"') +
+        '</div>' +
+        assignmentField('author', 'Investigador') +
+        assignmentField('approver', 'Responsable de emisión'),
     )
   if (a === 'source')
     return form(
@@ -86,9 +102,7 @@ function showForm(a, i) {
     return form(
       'ready',
       'Enviar a coordinación',
-      '<p>' +
-        esc(s.coordinator) +
-        ' recibirá la versión ' +
+      '<p>Coordinación recibirá la versión ' +
         n +
         '. El contenido quedará cerrado para edición hasta que se soliciten correcciones.</p>',
     )
@@ -111,7 +125,8 @@ function showForm(a, i) {
         '<p>El investigador solo podrá corregir el texto si el revisor solicita cambios.</p>' +
         trelloPanel(),
     )
-  if (a === 'link') return form(a, 'Vincular tarjeta', field('card', 'URL de la tarjeta de Trello', '', 'url'))
+  if (a === 'link')
+    return form(a, 'Vincular tarjeta', field('card', 'URL de la tarjeta de Trello', '', 'url'))
   if (a === 'return')
     return form(
       a,

@@ -79,7 +79,16 @@ test('PT-01 y PT-03 · recuperar envío, reasignar por tarjeta y completar sin d
     assert.equal(res.status, status, JSON.stringify(val))
     if (res.ok) s = val
   }
-  await act(0, 'create', { title: 'Caso', question: 'Q', date: '2020-01-01' })
+  await act(1, 'create', {
+    title: 'Caso',
+    question: 'Q',
+    date: '2020-01-01',
+    scope: 'Fuentes oficiales',
+    recipient: 'Comisión',
+    jurisdiction: 'Venezuela',
+  })
+  assert.equal(s.author, 'Ana')
+  assert.equal(s.coordinator, 'Leo')
   await act(0, 'source', { title: 'Fuente', edition: '1', url: 'https://example.org' })
   await act(0, 'finding', {
     source: s.sources[0].id,

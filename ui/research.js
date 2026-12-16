@@ -1,6 +1,6 @@
 const admitted = () => s.sources.filter((x) => !x.reserved)
 const prompt = () =>
-  `Pregunta: ${s.question}\nFecha de corte: ${day(s.date)}\nUsa solo los documentos seleccionados:\n${admitted()
+  `Pregunta: ${s.question}${s.scope ? '\nAlcance y criterios: ' + s.scope + '\nJurisdicción: ' + s.jurisdiction : ''}\nFecha de corte: ${day(s.date)}\nUsa solo los documentos seleccionados:\n${admitted()
     .map((x) => x.title + ' · ' + x.edition + ' ' + x.url)
     .join(
       '\n',

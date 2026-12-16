@@ -45,14 +45,14 @@ let data,
   screen = 'profiles'
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const roles = {
+  coordinator: 'Coordinación',
   author: 'Investigador',
-  coordinator: 'Coordinador',
   reviewer: 'Revisor',
   approver: 'Responsable',
 }
 const duties = {
-  author: 'Registra fuentes, hallazgos y correcciones.',
-  coordinator: 'Asigna la revisión y coordina el seguimiento.',
+  author: 'Coteja fuentes, prepara el estudio y corrige hallazgos.',
+  coordinator: 'Define el encargo y luego asigna revisor y plazo.',
   reviewer: 'Coteja las citas y evalúa las conclusiones.',
   approver: 'Revisa el informe y autoriza su emisión.',
 }
@@ -336,7 +336,7 @@ function sideLink(k, label, icon, active = false, why = '') {
 }
 function navigation() {
   if (!data) return `<header><div class="wrap">${brand}</div></header>`
-  const why = permission('author')
+  const why = role === 'coordinator' ? '' : 'Coordinación inicia los estudios.'
   const recent = [...data.studies].sort((a, b) => b.log.at(-1).at.localeCompare(a.log.at(-1).at)).slice(0, 8)
   return `<div class="sidebar" role="navigation" aria-label="Navegación principal">
  <div class="sideTop"><strong>NovaLex</strong>${sideLink('panel', compact ? 'Ampliar panel' : 'Contraer panel', 'panel')}${sideLink('search', 'Buscar estudios', 'search')}</div>
@@ -410,9 +410,7 @@ function route() {
   screen = !id ? 'home' : id === 'studies' ? 'studies' : s ? 'study' : 'missing'
   const current = s?.versions.at(-1)
   tab =
-    current?.state === 'review' ||
-    (current?.ready && current?.state === 'draft') ||
-    (role === 'coordinator' && current?.state === 'draft')
+    current?.state === 'review' || (current?.ready && current?.state === 'draft')
       ? 2
       : ['accepted', 'authorized'].includes(current?.state)
         ? 3
@@ -465,6 +463,11 @@ async function updateTasks() {
 }
 if (typeof window !== 'undefined' && window.setInterval) window.setInterval(updateTasks, 30000)
 
+function briefDetails(study) {
+  if (!study.scope) return ''
+  return `<p class="brief"><b>Alcance y criterios</b> · ${esc(study.scope)}
+    <small>${esc(study.jurisdiction)} · Para ${esc(study.recipient)} · Corte al ${day(study.date)}</small></p>`
+}
 function study() {
   const count = v.findings.filter((f) => f.checked).length
   const previous = s.versions[n - 2]
@@ -483,13 +486,14 @@ function validity(source) {
 function sources() {
   const add = btn('source', '＋ Añadir fuente', '', permission('author', 'draft'))
   return `<div class="row between"><h2>Fuentes del estudio</h2>${v.state === 'draft' ? add : ''}</div>
+ ${briefDetails(s)}
  ${s.sources.map((x) => `<article><div class="row between"><h3>${esc(x.title)}</h3>${anchor(x.url, 'Abrir original')}</div>${esc(x.edition)} · ${x.reserved ? 'Reservada · Excluida de la consulta y las citas' : validity(x)}</article>`).join('') || '<p class="empty">Aún no se han registrado fuentes.</p>'}
  ${admitted().length ? sec('tab:1', 'Continuar a investigación →') : ''}`
 }
 
 const admitted = () => s.sources.filter((x) => !x.reserved)
 const prompt = () =>
-  `Pregunta: ${s.question}\nFecha de corte: ${day(s.date)}\nUsa solo los documentos seleccionados:\n${admitted()
+  `Pregunta: ${s.question}${s.scope ? '\nAlcance y criterios: ' + s.scope + '\nJurisdicción: ' + s.jurisdiction : ''}\nFecha de corte: ${day(s.date)}\nUsa solo los documentos seleccionados:\n${admitted()
     .map((x) => x.title + ' · ' + x.edition + ' ' + x.url)
     .join(
       '\n',
@@ -616,9 +620,10 @@ function elapsed(start, end) {
 function report() {
   return `<div class="report"><div class="eyebrow">NovaLex · EST-${s.id.slice(0, 8)} · Versión ${n}</div>
  <h2>${esc(s.title)}</h2><p>${esc(s.question)} · Corte al ${esc(day(s.date))}</p>
+ ${briefDetails(s)}
  ${v.method ? `<p><b>Método</b> · ${esc(v.method)}<br><b>Limitaciones</b> · ${esc(v.limits)}</p>` : ''}
  ${v.findings.map((f, j) => `<article><h3>${j + 1}. ${esc(f.claim)}</h3>${evidence(f)}<p>${f.checked ? 'Cotejado por ' + esc(f.checker) + ' · ' + date(f.at) : 'Pendiente de cotejo'}</p></article>`).join('') || '<p>Sin hallazgos registrados.</p>'}
- <h3>Decisiones</h3><p>Estudio abierto por ${esc(s.log[0].name)} · ${date(s.log[0].at)}</p>
+ <h3>Decisiones</h3><p>Encargo registrado por ${esc(s.log[0].name)} · ${date(s.log[0].at)}</p>
  ${data.user.local || directory?.mode === 'shared' ? '<p>Simulación con perfiles de prueba. Los perfiles son ficticios.</p>' : '<p>Las decisiones identifican a los usuarios del estudio. Este registro no constituye una firma digital.</p>'}${s.versions.map((x, j) => `<p>Versión ${j + 1} · ${states[x.state]} ${esc(x.code)}<br>${x.coordinator ? 'Solicitud de ' + esc(x.coordinator) + ' · ' : ''}${x.reviewer ? 'Revisión de ' + esc(x.acceptedBy || x.reviewer) : ''} ${x.decided ? date(x.decided) : ''} ${esc(x.reason)}</p>`).join('')}
  ${v.by ? 'Emisión autorizada por ' + esc(v.by) + ' · ' + date(v.authorized) : 'Pendiente de autorización'}</div>`
 }
@@ -643,6 +648,7 @@ function reportView() {
      )
      .join('') || '<p>No hay conclusiones registradas.</p>'
  }
+ ${briefDetails(s)}
  ${v.method ? `<h3>Método</h3><p>${esc(v.method)}</p><h3>Limitaciones</h3><p>${esc(v.limits)}</p>` : ''}
  </section><aside><h3>${approved ? 'Informe autorizado' : 'Vista previa'}</h3>
  ${approved ? `<p>${esc(v.by)} · ${date(v.authorized)}</p>` : v.acceptedBy ? `<p>Revisado por ${esc(v.acceptedBy)}</p>` : '<p>El informe requiere revisión y autorización.</p>'}
@@ -666,7 +672,7 @@ function historyView() {
 const field = (key, label, val = '', type = 'text', extra = '') =>
   `<label>${label}${type === 'area' ? `<textarea required maxlength="30000" name="${key}">${esc(val)}</textarea>` : `<input required type="${type}" name="${key}" value="${esc(val)}" ${extra}>`}</label>`
 function form(action, title, body, extra = {}) {
-  modal.innerHTML = `<form><h2 id="dialogTitle">${esc(title)}</h2>${body}<p id="err" role="alert"></p><div class="row">${sec('cancel', 'Cancelar')}<button>Confirmar</button></div></form>`
+  modal.innerHTML = `<form><h2 id="dialogTitle">${esc(title)}</h2>${body}<p id="err" role="alert"></p><div class="row">${sec('cancel', 'Cancelar')}<button>${action === 'create' ? 'Asignar al investigador' : 'Confirmar'}</button></div></form>`
   modal.showModal()
   modal.querySelector('form').onsubmit = (e) => {
     e.preventDefault()
@@ -700,6 +706,12 @@ function peopleField(key, title, current) {
     })
     .join('')}</fieldset>`
 }
+function assignmentField(key, title) {
+  const options = data.people.filter((p) => p.role === key)
+  if (options.length === 1) return ''
+  if (!options.length) return `<p class="warning">Falta configurar el perfil ${title}.</p>`
+  return peopleField(key, title)
+}
 function showForm(a, i) {
   const ex = a === 'example'
   if (a === 'create' || ex)
@@ -713,9 +725,19 @@ function showForm(a, i) {
           ex ? '¿Qué actos pueden otorgarse a distancia ante una notaría venezolana?' : '',
           'area',
         ) +
-        field('date', 'Fecha de corte en Caracas', today(), 'date', 'max="' + today() + '"') +
-        peopleField('coordinator', 'Coordinación') +
-        peopleField('approver', 'Responsable de emisión'),
+        field(
+          'scope',
+          'Alcance y criterios de investigación',
+          ex ? 'Examinar los requisitos del otorgamiento a distancia en fuentes oficiales vigentes.' : '',
+          'area',
+        ) +
+        '<div class="briefFields">' +
+        field('recipient', 'Destinatario', ex ? 'Comisión de Derecho Civil' : '') +
+        field('jurisdiction', 'Jurisdicción', ex ? 'Venezuela' : '') +
+        field('date', 'Fecha de corte', today(), 'date', 'max="' + today() + '"') +
+        '</div>' +
+        assignmentField('author', 'Investigador') +
+        assignmentField('approver', 'Responsable de emisión'),
     )
   if (a === 'source')
     return form(
@@ -751,9 +773,7 @@ function showForm(a, i) {
     return form(
       'ready',
       'Enviar a coordinación',
-      '<p>' +
-        esc(s.coordinator) +
-        ' recibirá la versión ' +
+      '<p>Coordinación recibirá la versión ' +
         n +
         '. El contenido quedará cerrado para edición hasta que se soliciten correcciones.</p>',
     )
@@ -776,7 +796,8 @@ function showForm(a, i) {
         '<p>El investigador solo podrá corregir el texto si el revisor solicita cambios.</p>' +
         trelloPanel(),
     )
-  if (a === 'link') return form(a, 'Vincular tarjeta', field('card', 'URL de la tarjeta de Trello', '', 'url'))
+  if (a === 'link')
+    return form(a, 'Vincular tarjeta', field('card', 'URL de la tarjeta de Trello', '', 'url'))
   if (a === 'return')
     return form(
       a,
@@ -817,7 +838,11 @@ async function mutate(action, fields = {}) {
   modal.close()
   s = x
   data.studies = [s, ...data.studies.filter((z) => z.id !== x.id)]
-  if (action === 'create') return navigate(s.id)
+  if (action === 'create') {
+    navigate(s.id)
+    notify('El investigador ya tiene el encargo en «Mis tareas».')
+    return
+  }
   if (action === 'ready') tab = 2
   if (action === 'revise') tab = 1
   if (action === 'authorize' || action === 'accept') tab = 3
@@ -875,6 +900,8 @@ document.onclick = (e) => {
     return run(() => enter(directory.profiles[i]))
   }
   if (a === 'switch') {
+    clearTimeout(timer)
+    $('#notice').textContent = ''
     data = s = v = profile = role = undefined
     screen = 'profiles'
     modal.replaceChildren()

@@ -63,8 +63,29 @@ for (const mode of ['SQLite', 'HTML']) {
       assert.equal(r.status, status, JSON.stringify(x))
       if (status === 200) s = x
     }
-    await act('create', { title: 'Futuro', question: 'Q', date: '2999-01-01' }, 400)
-    await act('create', { title: 'Example', question: 'Q', date: '2020-12-14' })
+    const brief = {
+      title: 'Example',
+      question: 'Q',
+      scope: 'Fuentes oficiales',
+      recipient: 'Comisión',
+      jurisdiction: 'Venezuela',
+      date: '2020-12-14',
+    }
+    for (role of ['author', 'reviewer', 'approver']) await act('create', brief, 400)
+    role = 'coordinator'
+    await act('create', { ...brief, date: '2999-01-01' }, 400)
+    await act('create', { ...brief, author: 'Revisor' }, 400)
+    for (const key of ['scope', 'recipient', 'jurisdiction', 'question'])
+      await act('create', { ...brief, [key]: ' ' }, 400)
+    await act('create', brief)
+    assert.equal(s.log[0].role, 'coordinator')
+    assert.equal(s.author, 'Investigador')
+    assert.equal(s.coordinator, 'Coordinador')
+    await act('source', { title: 'Source', url: 'https://example.org', edition: '1' }, 400)
+    const first = s.id
+    await act('create', brief)
+    assert.notEqual(first, s.id)
+    role = 'author'
     await act('source', { title: 'Source', url: 'https://example.org', edition: '1' })
     const f = {
       source: s.sources[0].id,
@@ -119,6 +140,7 @@ for (const mode of ['SQLite', 'HTML']) {
       },
     )
     assert.match(printed[0], /corrected/)
+    assert.match(printed[0], /Fuentes oficiales/)
     db.close()
   })
 }

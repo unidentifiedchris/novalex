@@ -14,14 +14,14 @@ let data,
   screen = 'profiles'
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const roles = {
+  coordinator: 'Coordinación',
   author: 'Investigador',
-  coordinator: 'Coordinador',
   reviewer: 'Revisor',
   approver: 'Responsable',
 }
 const duties = {
-  author: 'Registra fuentes, hallazgos y correcciones.',
-  coordinator: 'Asigna la revisión y coordina el seguimiento.',
+  author: 'Coteja fuentes, prepara el estudio y corrige hallazgos.',
+  coordinator: 'Define el encargo y luego asigna revisor y plazo.',
   reviewer: 'Coteja las citas y evalúa las conclusiones.',
   approver: 'Revisa el informe y autoriza su emisión.',
 }

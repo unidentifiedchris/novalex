@@ -11,9 +11,7 @@ function route() {
   screen = !id ? 'home' : id === 'studies' ? 'studies' : s ? 'study' : 'missing'
   const current = s?.versions.at(-1)
   tab =
-    current?.state === 'review' ||
-    (current?.ready && current?.state === 'draft') ||
-    (role === 'coordinator' && current?.state === 'draft')
+    current?.state === 'review' || (current?.ready && current?.state === 'draft')
       ? 2
       : ['accepted', 'authorized'].includes(current?.state)
         ? 3

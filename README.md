@@ -6,7 +6,7 @@ NovaLex reúne las fuentes de un estudio, las consultas a Harvey, las conclusion
 
 ## Primeros pasos
 
-Abre [NovaLex.html](NovaLex.html) en Chrome, selecciona **Investigador** y pulsa **Abrir ejemplo**. Revisa el título, la pregunta y la fecha antes de confirmar. El ejemplo deja en tus manos la selección de los originales y la investigación.
+Abre [NovaLex.html](NovaLex.html) en Chrome, selecciona **Coordinación** y pulsa **Abrir ejemplo**. Revisa el encargo y pulsa **Asignar al investigador**. Usa **Cambiar rol** para entrar como **Investigador** y abre **Preparar estudio** en **Mis tareas**.
 
 La demostración se guarda en ese navegador y en esa ubicación. Si usabas la versión anterior, conserva una copia del archivo original. Para acceder a los estudios guardados por el navegador puede ser necesario colocar la versión nueva en la misma ruta y con el nombre anterior. El almacenamiento de archivos locales depende del navegador. Usa únicamente información pública de prueba.
 
@@ -22,9 +22,10 @@ En **Revisión**, el investigador pulsa **Enviar a coordinación** cuando termin
 
 ## Del estudio al informe
 
-1. **Investigador.** Define la pregunta y la fecha de corte. En **Fuentes**, registra los originales y comprueba la vigencia y las reformas aplicables. Las fuentes reservadas se excluyen de la consulta y de las citas. Los demás participantes del estudio pueden ver su ficha.
-2. **Investigador.** En **Investigación**, copia la consulta, abre Harvey en otra ventana, selecciona los originales y ejecuta la consulta allí. En **Registrar hallazgo**, pega la respuesta. Comprueba la vista con formato y escribe tu conclusión por separado. Incorpora el pasaje y su ubicación. Añade otra cita si necesitas justificar una excepción.
-3. **Coordinador.** Abre **Asignar revisión**, selecciona al revisor y registra el plazo, el método y las limitaciones. El piloto crea una tarjeta en Trello. Para reasignar el mismo encargo, usa **Cambiar revisor o plazo**. El nuevo revisor debe cotejar nuevamente las citas.
+1. **Coordinación.** Abre **Nuevo estudio**. Define la pregunta, el alcance, los criterios de investigación, el destinatario, la jurisdicción y la fecha de corte. Pulsa **Asignar al investigador**. Si hay un solo investigador y un solo responsable, quedan asignados automáticamente.
+2. **Investigador.** Abre el encargo en **Mis tareas**. En **Fuentes**, registra los originales y comprueba la vigencia y las reformas aplicables. Las fuentes reservadas se excluyen de la consulta y de las citas. Los demás participantes del estudio pueden ver su ficha.
+   En **Investigación**, copia la consulta, abre Harvey en otra ventana, selecciona los originales y ejecuta la consulta allí. En **Registrar hallazgo**, pega la respuesta. Comprueba la vista con formato y escribe tu conclusión por separado. Incorpora el pasaje y su ubicación. Añade otra cita si necesitas justificar una excepción.
+3. **Coordinación.** Abre **Asignar revisión**, selecciona al revisor y registra el plazo, el método y las limitaciones. El piloto crea una tarjeta en Trello. Para reasignar el mismo encargo, usa **Cambiar revisor o plazo**. El nuevo revisor debe cotejar nuevamente las citas.
 4. **Revisor.** Abre los originales y coteja todas las citas de cada hallazgo. Si la conclusión carece de fundamento, pulsa **Objetar este hallazgo** y explica el motivo. Si todo está conforme, acepta las conclusiones. Mover la tarjeta de Trello no cambia esta decisión.
 5. **Responsable.** Lee la vista previa en **Informe**. Autoriza la emisión y pulsa **Imprimir / Guardar PDF**. La autorización queda registrada en el estudio.
 

@@ -15,7 +15,11 @@ async function mutate(action, fields = {}) {
   modal.close()
   s = x
   data.studies = [s, ...data.studies.filter((z) => z.id !== x.id)]
-  if (action === 'create') return navigate(s.id)
+  if (action === 'create') {
+    navigate(s.id)
+    notify('El investigador ya tiene el encargo en «Mis tareas».')
+    return
+  }
   if (action === 'ready') tab = 2
   if (action === 'revise') tab = 1
   if (action === 'authorize' || action === 'accept') tab = 3
@@ -73,6 +77,8 @@ document.onclick = (e) => {
     return run(() => enter(directory.profiles[i]))
   }
   if (a === 'switch') {
+    clearTimeout(timer)
+    $('#notice').textContent = ''
     data = s = v = profile = role = undefined
     screen = 'profiles'
     modal.replaceChildren()
